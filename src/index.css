@@ -1,111 +1,157 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+/* Local fonts under src/assets/fonts/ (uncomment once files are placed there)
+@font-face {
+  font-family: 'OswaldLocal';
+  src: url('./assets/fonts/Oswald-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+@font-face {
+  font-family: 'CinzelLocal';
+  src: url('./assets/fonts/Cinzel-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+*/
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+:root {
+  --bg-obsidian: #08090b;
+  --amber-glow: #ffbe55;
+  --amber-core: #fff3d1;
+  --gold-border: #c89b4b;
+  --text-main: #f4f1ea;
+  --text-muted: #9da3ae;
+  --sidebar-width: 280px;
+  --font-display: 'Oswald', sans-serif;
+  --font-serif: 'Cinzel', serif;
+  --font-body: 'Inter', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
 body {
-  margin: 0;
+  background-color: var(--bg-obsidian);
+  color: var(--text-main);
+  font-family: var(--font-body);
+  overflow-x: hidden;
+  min-height: 100vh;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+::-webkit-scrollbar-track {
+  background: #0c0d10;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
+::-webkit-scrollbar-thumb {
+  background: #2f333d;
   border-radius: 4px;
-  color: var(--text-h);
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gold-border);
+}
+
+@keyframes spinReel {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.reel-spin-fast {
+  animation: spinReel 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reel-spin-idle {
+  animation: spinReel 18s linear infinite;
+}
+
+@keyframes beamPulse {
+
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes titleIgnite {
+  0% {
+    opacity: 0.25;
+    text-shadow: none;
+    transform: translateY(3px);
+  }
+
+  100% {
+    opacity: 1;
+    text-shadow:
+      0 0 12px rgba(255, 190, 85, 0.85),
+      0 0 28px rgba(255, 166, 43, 0.55),
+      0 0 52px rgba(255, 140, 0, 0.35);
+    transform: translateY(0);
+  }
+}
+
+.illuminated-title {
+  font-family: var(--font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--amber-core);
+  animation: titleIgnite 0.65s ease-out forwards;
+}
+
+/* Add / replace spotlight styles in src/index.css */
+
+@keyframes spotlightSingle360 {
+  0% {
+    transform: rotate(-6.5deg) scale(1);
+    opacity: 0.94;
+  }
+
+  50% {
+    transform: rotate(176.75deg) scale(1.16);
+    opacity: 1;
+  }
+
+  100% {
+    transform: rotate(353.5deg) scale(1);
+    opacity: 0.92;
+  }
+}
+
+.spotlight-spin-once {
+  animation: spotlightSingle360 2.2s cubic-bezier(0.28, 0.82, 0.35, 1) forwards;
+}
+
+.spotlight-spin-loop {
+  animation: spotlightSingle360 2.2s linear infinite;
+}
+
+.spotlight-resting {
+  transform: rotate(-6.5deg) scale(1);
+  animation: beamPulse 4s ease-in-out infinite;
+}
+
+
+
+@media (max-width: 900px) {
+  :root {
+    --sidebar-width: 100%;
+  }
 }

@@ -1,122 +1,78 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import React, { useState } from 'react';
+import Layout from './components/Layout';
+import EventsPage from './pages/events/EventsPage';
 
-function App() {
-  const [count, setCount] = useState(0)
-
+function PlaceholderSection({ title, description }) {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    <div
+      style={{
+        background: 'rgba(20, 22, 28, 0.75)',
+        border: '1px solid rgba(255, 190, 85, 0.25)',
+        borderRadius: '12px',
+        padding: '36px',
+        maxWidth: '720px',
+      }}
+    >
+      <h2
+        style={{
+          fontFamily: 'var(--font-display)',
+          color: '#ffbe55',
+          marginBottom: '10px',
+        }}
+      >
+        {title}
+      </h2>
+      <p style={{ color: '#cbd5e1', lineHeight: 1.6 }}>{description}</p>
+    </div>
+  );
 }
 
-export default App
+export default function App() {
+  const [activeTab, setActiveTab] = useState('events');
+  const [eventsLoading, setEventsLoading] = useState(false);
+
+  const handleSelectTab = (tabId) => {
+    if (tabId !== 'events') {
+      setEventsLoading(false);
+    }
+    setActiveTab(tabId);
+  };
+
+  const renderPage = () => {
+    switch (activeTab) {
+      case 'events':
+        return <EventsPage onLoadingChange={setEventsLoading} />;
+      case 'home':
+        return (
+          <PlaceholderSection
+            title="Welcome to Gandhaar 2027: The Cinema Chronicles"
+            description="Four days. Four cinematic worlds. Countless stories."
+          />
+        );
+      case 'themes':
+        return (
+          <PlaceholderSection
+            title="The Four Chapters"
+            description="Day 1: Re:wind, Replay! • Day 2: Hocus Pocus • Day 3: Housefull Hungama • Day 4: The Royal Gupshap."
+          />
+        );
+      default:
+        return (
+          <PlaceholderSection
+            title={activeTab.replace('-', ' ').toUpperCase()}
+            description="Aligned inside the shared projector stage layout."
+          />
+        );
+    }
+  };
+
+  return (
+    <Layout
+      activeTab={activeTab}
+      onSelectTab={handleSelectTab}
+      isLoading={activeTab === 'events' && eventsLoading}
+    >
+      {renderPage()}
+    </Layout>
+  );
+}
