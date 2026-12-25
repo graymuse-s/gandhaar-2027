@@ -10,6 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/archivo-narrow": "^6.0.0",
+    "@fontsource/courier-prime": "^6.0.0",
+    "@fontsource/rozha-one": "^5.3.1",
     "lucide-react": "^1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Layout from './components/Layout';
 import EventsPage from './pages/events/EventsPage';
 import EventDetailPage from './pages/events/EventDetailPage';
+import Schedule from './pages/schedule/Schedule';
 import TheatreRevealPage from './pages/star-reveal/TheatreRevealPage';
 import { CinemaHudControls } from './components/ProjectorBeamChoreo';
 import { CinemaControlsProvider, useCinemaControls } from './pages/CinemaControlsContext';
@@ -21,6 +22,12 @@ const SECTION_ORDER = [
 function getEventIdFromHash() {
   const match = window.location.hash.match(/^#\/event\/([^/?#]+)/);
   return match ? decodeURIComponent(match[1]) : null;
+}
+
+function getScheduleRouteMatch() {
+  const hash = window.location.hash.toLowerCase();
+  const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  return hash === '#/schedule' || hash === '#schedule' || path === '/schedule';
 }
 
 function SectionTitleBanner({ item, index }) {
@@ -64,26 +71,57 @@ function GandhaarShell() {
     return ordered;
   }, []);
 
-  const [activeTab, setActiveTab] = useState('home');
+  const [activeTab, setActiveTab] = useState(() =>
+    getScheduleRouteMatch() ? 'schedule' : 'home'
+  );
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventId, setEventId] = useState(() => getEventIdFromHash());
+  const [scheduleEvent, setScheduleEvent] = useState(null);
   const [leverTriggerKey, setLeverTriggerKey] = useState(0);
 
   const sectionRefs = useRef({});
+  const returnSectionRef = useRef(null);
   const isProgrammaticScrollRef = useRef(false);
   const scrollUnlockTimerRef = useRef(null);
 
-  useEffect(() => {
-    const onHashChange = () => setEventId(getEventIdFromHash());
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+  const scrollToSection = useCallback((tabId, behavior = 'smooth') => {
+    const target = sectionRefs.current[tabId];
+    if (!target) return;
+
+    isProgrammaticScrollRef.current = true;
+    target.scrollIntoView({ behavior, block: 'start' });
+
+    if (scrollUnlockTimerRef.current) {
+      window.clearTimeout(scrollUnlockTimerRef.current);
+    }
+    scrollUnlockTimerRef.current = window.setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+    }, behavior === 'auto' ? 200 : 900);
   }, []);
 
   useEffect(() => {
-    if (!eventId) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      setActiveTab('home');
+    const onHashChange = () => {
+      const nextEventId = getEventIdFromHash();
+      setEventId(nextEventId);
+      if (!nextEventId) {
+        setScheduleEvent(null);
+        if (getScheduleRouteMatch()) {
+          setActiveTab('schedule');
+          window.requestAnimationFrame(() => scrollToSection('schedule'));
+        }
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [scrollToSection]);
+
+  useEffect(() => {
+    if (eventId) return;
+    if (getScheduleRouteMatch()) {
+      window.requestAnimationFrame(() => scrollToSection('schedule', 'auto'));
+      return;
     }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -121,33 +159,38 @@ function GandhaarShell() {
     };
   }, []);
 
-  const openEvent = (id) => {
+  const openEvent = (id, meta = null, fromSection = null) => {
     const normalized = String(id);
+    returnSectionRef.current = fromSection;
+    setScheduleEvent(meta);
     window.location.hash = `#/event/${encodeURIComponent(normalized)}`;
     setEventId(normalized);
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
-  const closeEvent = () => {
-    if (window.location.hash.startsWith('#/event/')) {
-      window.history.pushState(null, '', window.location.pathname + window.location.search);
-    }
-    setEventId(null);
+  const handleScheduleNavigate = (href, meta = null) => {
+    const match = String(href || '').match(/^\/events\/([^/?#]+)/);
+    const id = match ? decodeURIComponent(match[1]) : meta?.id;
+    if (!id) return;
+    openEvent(id, meta, 'schedule');
   };
 
-  const scrollToSection = (tabId) => {
-    const target = sectionRefs.current[tabId];
-    if (!target) return;
-
-    isProgrammaticScrollRef.current = true;
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-    if (scrollUnlockTimerRef.current) {
-      window.clearTimeout(scrollUnlockTimerRef.current);
+  const closeEvent = () => {
+    const returnSection = returnSectionRef.current;
+    returnSectionRef.current = null;
+    setScheduleEvent(null);
+    if (window.location.hash.startsWith('#/event/')) {
+      const nextUrl =
+        returnSection === 'schedule'
+          ? `${window.location.pathname}${window.location.search}#/schedule`
+          : window.location.pathname + window.location.search;
+      window.history.pushState(null, '', nextUrl);
     }
-    scrollUnlockTimerRef.current = window.setTimeout(() => {
-      isProgrammaticScrollRef.current = false;
-    }, 900);
+    setEventId(null);
+    if (returnSection) {
+      setActiveTab(returnSection);
+      window.requestAnimationFrame(() => scrollToSection(returnSection));
+    }
   };
 
   const handleSelectTab = (tabId) => {
@@ -155,8 +198,24 @@ function GandhaarShell() {
     setActiveTab(tabId);
     setLeverTriggerKey((k) => k + 1);
 
+    if (tabId === 'schedule') {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}#/schedule`
+      );
+    } else if (getScheduleRouteMatch() || window.location.hash.startsWith('#/event/')) {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname === '/schedule' ? '/' : window.location.pathname}${window.location.search}`
+      );
+    }
+
     if (eventId) {
-      closeEvent();
+      returnSectionRef.current = null;
+      setScheduleEvent(null);
+      setEventId(null);
       window.requestAnimationFrame(() => scrollToSection(tabId));
       return;
     }
@@ -173,6 +232,8 @@ function GandhaarShell() {
             onOpenEvent={openEvent}
           />
         );
+      case 'schedule':
+        return <Schedule onNavigate={handleScheduleNavigate} />;
       case 'star-lineup':
         return <TheatreRevealPage />;
       default:
@@ -198,7 +259,11 @@ function GandhaarShell() {
       >
         <div className="stage-page-slot">
           {eventId ? (
-            <EventDetailPage eventId={eventId} onBack={closeEvent} />
+            <EventDetailPage
+              event={scheduleEvent}
+              eventId={eventId}
+              onBack={closeEvent}
+            />
           ) : (
             <div
               className="stage-sections-stack"

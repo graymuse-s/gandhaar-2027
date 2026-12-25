@@ -33,19 +33,21 @@ function OrnateFrame({ children, className = '', id }) {
     );
 }
 
-export default function EventDetailPage({ event, chapter, onBack }) {
+export default function EventDetailPage({ event, eventId, chapter, onBack }) {
     const [detail, setDetail] = useState(null);
     const [loading, setLoading] = useState(true);
     const [openSections, setOpenSections] = useState({ 0: true });
+
+    const resolvedEventId = event?.id ?? eventId;
 
     useEffect(() => {
         let active = true;
         setLoading(true);
         setOpenSections({ 0: true });
 
-        fetchEventDetailById(event?.id, {
+        fetchEventDetailById(resolvedEventId, {
             ...event,
-            day: chapter?.dayLabel,
+            day: event?.day || chapter?.dayLabel,
         }).then((data) => {
             if (active) {
                 setDetail(data);
@@ -56,7 +58,7 @@ export default function EventDetailPage({ event, chapter, onBack }) {
         return () => {
             active = false;
         };
-    }, [event, chapter]);
+    }, [event, resolvedEventId, chapter]);
 
     if (loading) {
         return (
