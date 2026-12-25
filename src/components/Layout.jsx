@@ -3,13 +3,20 @@ import ProjectorSidebar from './ProjectorSidebar';
 import ProjectorBeamChoreo from './ProjectorBeamChoreo';
 import { NAV_ITEMS } from '../assets/data/navItems';
 import { cinemaAudio } from '../services/cinemaSound';
+import './Layout.css';
 
-export default function Layout({ activeTab, onSelectTab, isLoading = false, children }) {
-    const [isAudioMuted, setIsAudioMuted] = useState(false);
-    const [beamsEnabled, setBeamsEnabled] = useState(true);
-    const [beamTriggerKey, setBeamTriggerKey] = useState(1);
+import { useCinemaControls } from '../pages/CinemaControlsContext';
+
+export default function Layout({
+    activeTab,
+    onSelectTab,
+    isLoading = false,
+    triggerKey = 0,
+    children,
+}) {
+    const { isAudioMuted, beamsEnabled } = useCinemaControls();
+    const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
     const hasPlayedInitialRef = useRef(false);
-    const currentNav = NAV_ITEMS.find((item) => item.id === activeTab) || NAV_ITEMS[1];
 
     useEffect(() => {
         cinemaAudio.setMuted(isAudioMuted);
@@ -56,87 +63,82 @@ export default function Layout({ activeTab, onSelectTab, isLoading = false, chil
         };
     }, [isAudioMuted]);
 
-    const toggleAudioMute = () => {
-        setIsAudioMuted((prev) => !prev);
-    };
-
-    const toggleBeams = () => {
-        setBeamsEnabled((prev) => {
-            const next = !prev;
-            if (next) {
-                setBeamTriggerKey((k) => k + 1);
-            }
-            return next;
-        });
-    };
+    useEffect(() => {
+        if (!isMobileNavOpen) return undefined;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = prevOverflow;
+        };
+    }, [isMobileNavOpen]);
 
     const triggerLeverFlourish = () => {
-        if (beamsEnabled) {
-            setBeamTriggerKey((k) => k + 1);
-        }
         if (!isLoading && !isAudioMuted) {
             cinemaAudio.playPremiereFlourish();
         }
     };
 
     const handleSelectTabWithBeam = (id) => {
+        setIsMobileNavOpen(false);
         triggerLeverFlourish();
         onSelectTab(id);
     };
 
     return (
-        <div style={styles.appShell}>
+        <div className="layout-shell" style={styles.appShell}>
             <ProjectorBeamChoreo
                 active={beamsEnabled}
                 isLoading={isLoading}
-                triggerKey={beamTriggerKey}
+                triggerKey={triggerKey}
                 lensAngleDeg={-9}
                 lensRatioX={0.76}
                 lensRatioY={0.66}
+                onConvergence={() => {
+                    if (!isAudioMuted) {
+                        cinemaAudio.playBeamConvergence();
+                    }
+                }}
             />
+            <button
+                type="button"
+                className="mobile-nav-toggle"
+                aria-expanded={isMobileNavOpen}
+                aria-controls="projector-sidebar-drawer"
+                aria-label={isMobileNavOpen ? 'Close navigation drawer' : 'Open navigation drawer'}
+                onClick={() => setIsMobileNavOpen((prev) => !prev)}
+            >
+                {isMobileNavOpen ? '✕' : '☰'}
+            </button>
 
-            <ProjectorSidebar
-                items={NAV_ITEMS}
-                activeTab={activeTab}
-                onSelectTab={handleSelectTabWithBeam}
-                onLeverTriggered={triggerLeverFlourish}
-                isLoading={isLoading}
-            />
+            {isMobileNavOpen && (
+                <div
+                    className="mobile-nav-backdrop"
+                    onClick={() => setIsMobileNavOpen(false)}
+                    aria-hidden="true"
+                />
+            )}
 
-            <main style={styles.mainStage}>
-                <header style={styles.header}>
-                    <div style={styles.titleArea}>
+            <div
+                id="projector-sidebar-drawer"
+                className={`projector-sidebar-drawer ${isMobileNavOpen ? 'is-open' : ''}`}
+            >
+                <ProjectorSidebar
+                    items={NAV_ITEMS}
+                    activeTab={activeTab}
+                    onSelectTab={handleSelectTabWithBeam}
+                    onLeverTriggered={triggerLeverFlourish}
+                    isLoading={isLoading}
+                />
+            </div>
+
+            <main className="layout-main-stage" style={styles.mainStage}>
+                <header className="layout-stage-header" style={styles.header}>
+                    <div className="layout-title-area" style={styles.titleArea}>
                         <span style={styles.kicker}>THE CINEMA CHRONICLES</span>
-                        <h1 key={currentNav.id} className="illuminated-title" style={styles.pageTitle}>
-                            {currentNav.pageTitle}
-                        </h1>
+
                     </div>
 
-                    <div style={styles.controlsGroup}>
-                        <button
-                            type="button"
-                            onClick={toggleAudioMute}
-                            style={{
-                                ...styles.controlBtn,
-                                opacity: isAudioMuted ? 0.72 : 1,
-                            }}
-                            title={isAudioMuted ? 'Unmute Projector Audio' : 'Mute Projector Audio (Beams Stay On)'}
-                        >
-                            {isAudioMuted ? '🔇 Audio Off' : '🔊 Audio On'}
-                        </button>
 
-                        <button
-                            type="button"
-                            onClick={toggleBeams}
-                            style={{
-                                ...styles.controlBtn,
-                                opacity: beamsEnabled ? 1 : 0.72,
-                            }}
-                            title={beamsEnabled ? 'Turn Off Projector Beams' : 'Turn On Projector Beams'}
-                        >
-                            {beamsEnabled ? '📽️ Beams On' : '📽️ Beams Off'}
-                        </button>
-                    </div>
                 </header>
 
                 <section style={styles.contentContainer}>{children}</section>

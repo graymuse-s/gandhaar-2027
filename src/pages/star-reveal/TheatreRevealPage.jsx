@@ -252,6 +252,10 @@ export default function TheatreRevealPage({
             function launchEmojiBurst() {
                 const container = byId("emoji-burst");
                 if (!container) return;
+                const viewport = byId("theatre-viewport");
+                const maxRadius = viewport
+                    ? Math.min(viewport.clientWidth, viewport.clientHeight) * 0.48
+                    : 260;
                 const emojis = ["🍿", "✨", "🌟", "🎉", "🎬", "💫", "😱", "⭐", "🔥"];
                 for (let i = 0; i < 30; i++) {
                     const el = document.createElement("span");
@@ -261,7 +265,7 @@ export default function TheatreRevealPage({
                     activeEmojis.push(el);
 
                     const angle = (Math.PI * 2 * i) / 30 + (Math.random() * 0.2 - 0.1);
-                    const dist = 170 + Math.random() * 290;
+                    const dist = maxRadius * (0.45 + Math.random() * 0.55);
                     const x = Math.cos(angle) * dist;
                     const y = Math.sin(angle) * dist;
 
@@ -347,7 +351,8 @@ export default function TheatreRevealPage({
                 const flash = byId("dramatic-flash");
                 const burst = byId("light-burst");
                 const backBtn = byId("back-btn");
-
+                const isMobileTrack = window.innerWidth <= 768;
+                TweenMax.set(worldTrack, { transformOrigin: "50% 50%", backfaceVisibility: "hidden" });
                 TweenMax.set(light, { opacity: 0.8 });
                 TweenMax.set(hand, { transformOrigin: "130% 120%", rotation: 45 });
                 TweenMax.to(hand, 0.55, { rotation: 0 });
@@ -388,10 +393,23 @@ export default function TheatreRevealPage({
                     .to(mouth, 0.22, { scaleY: 1.42, scaleX: 1.18, y: 5, ease: Elastic.easeOut.config(1, 0.4) }, 0)
                     .to(sceneSvg, 0.05, { x: -10, y: 4, repeat: 9, yoyo: true }, 0.05)
                     .add(() => playSound("pan"), 0.85)
-                    .to(panBlur, 0.25, { opacity: 0.85 }, 0.95)
-                    .to(worldTrack, 1.45, { xPercent: -66.6667, rotationY: 180, ease: Power3.easeInOut }, 0.85).to(panBlur, 0.45, { opacity: 0 }, 1.95)
-                    .to(worldTrack, 0.35, { rotationY: 0, ease: Power2.easeOut }, 2.2)
-                    .to(flash, 0.18, { opacity: 1 }, 2.15)
+                    .to(
+                        worldTrack,
+                        0.9,
+                        isMobileTrack
+                            ? { yPercent: -66.6667, rotationX: 180, ease: Power3.easeInOut }
+                            : { xPercent: -66.6667, rotationY: 180, ease: Power3.easeInOut },
+                        0.55
+                    )
+                    .to(panBlur, 0.28, { opacity: 0 }, 1.2)
+                    .to(
+                        worldTrack,
+                        0.22,
+                        isMobileTrack
+                            ? { rotationX: 0, ease: Power2.easeOut }
+                            : { rotationY: 0, ease: Power2.easeOut },
+                        1.4
+                    )
                     .add(() => {
                         playSound("flourish");
                         launchEmojiBurst();
@@ -425,19 +443,35 @@ export default function TheatreRevealPage({
                 const worldTrack = byId("world-track");
                 const backBtn = byId("back-btn");
                 const button = root.querySelector(".reveal-button");
+                const isMobileTrack = window.innerWidth <= 768;
 
                 playSound("pan");
                 TweenMax.to(backBtn, 0.25, { opacity: 0 });
-                TweenMax.to(worldTrack, 1.05, {
-                    xPercent: 0,
-                    rotationY: 0,
-                    ease: Power3.easeInOut,
-                    onComplete: () => {
-                        resetShockExpression();
-                        button.style.pointerEvents = "auto";
-                        TweenMax.to(button, 0.35, { opacity: 1 });
-                    },
-                });
+                TweenMax.to(
+                    worldTrack,
+                    0.65,
+                    isMobileTrack
+                        ? {
+                            yPercent: 0,
+                            rotationX: 0,
+                            ease: Power3.easeInOut,
+                            onComplete: () => {
+                                resetShockExpression();
+                                button.style.pointerEvents = "auto";
+                                TweenMax.to(button, 0.35, { opacity: 1 });
+                            },
+                        }
+                        : {
+                            xPercent: 0,
+                            rotationY: 0,
+                            ease: Power3.easeInOut,
+                            onComplete: () => {
+                                resetShockExpression();
+                                button.style.pointerEvents = "auto";
+                                TweenMax.to(button, 0.35, { opacity: 1 });
+                            },
+                        }
+                );
             };
         });
 

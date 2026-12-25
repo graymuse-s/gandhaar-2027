@@ -5,20 +5,45 @@ class CinemaAudioEngine {
         this.muted = false;
         this.loopTimer = null;
         this.cycleDurationMs = 2200;
+        this._boundMuteListener = null;
+
+        if (typeof window !== 'undefined') {
+            this.muted = Boolean(window.__GANDHAAR_AUDIO_MUTED__);
+            this._boundMuteListener = (e) => {
+                this.setMuted(Boolean(e?.detail?.muted));
+            };
+            window.addEventListener('gandhaar:audio-mute', this._boundMuteListener);
+        }
+    }
+
+    isMuted() {
+        const globalMuted =
+            typeof window !== 'undefined' && Boolean(window.__GANDHAAR_AUDIO_MUTED__);
+        return this.muted || globalMuted;
     }
 
     init() {
+        if (this.isMuted()) return;
         if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
             this.ctx = new AudioCtx();
         }
         if (this.ctx.state === 'suspended') {
-            this.ctx.resume();
+            this.ctx.resume().catch(() => { });
         }
     }
 
     setMuted(muteState) {
-        this.muted = muteState;
+        this.muted = Boolean(muteState);
+        if (this.muted) {
+            this.stopLoadingLoop();
+            if (this.ctx && this.ctx.state === 'running') {
+                this.ctx.suspend().catch(() => { });
+            }
+        } else if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => { });
+        }
     }
 
     playTone(
@@ -30,7 +55,7 @@ class CinemaAudioEngine {
         cutoffStart = 1100,
         cutoffEnd = 3400
     ) {
-        if (!this.ctx) return;
+        if (this.isMuted() || !this.ctx) return;
         const now = this.ctx.currentTime + startOffset;
 
         const osc = this.ctx.createOscillator();
@@ -61,7 +86,7 @@ class CinemaAudioEngine {
     }
 
     playTick(startOffset, volume = 0.025) {
-        if (!this.ctx) return;
+        if (this.isMuted() || !this.ctx) return;
         const now = this.ctx.currentTime + startOffset;
 
         const osc = this.ctx.createOscillator();
@@ -82,9 +107,10 @@ class CinemaAudioEngine {
 
     // Plays one complete 2.2s cinema flourish cycle
     playPremiereFlourish() {
-        if (this.muted) return;
+        if (this.isMuted()) return;
         try {
             this.init();
+            if (!this.ctx || this.isMuted()) return;
 
             // Clapperboard snap at start
             this.playTone(195, 0.0, 0.075, 0.14, 'square', 1500, 420);
@@ -109,9 +135,10 @@ class CinemaAudioEngine {
 
     // Swell-and-launch cue timed to beam convergence
     playBeamConvergence() {
-        if (this.muted) return;
+        if (this.isMuted()) return;
         try {
             this.init();
+            if (!this.ctx || this.isMuted()) return;
             const now = this.ctx.currentTime;
 
             const osc = this.ctx.createOscillator();
@@ -136,8 +163,13 @@ class CinemaAudioEngine {
 
     startLoadingLoop() {
         this.stopLoadingLoop();
+        if (this.isMuted()) return;
         this.playPremiereFlourish();
         this.loopTimer = setInterval(() => {
+            if (this.isMuted()) {
+                this.stopLoadingLoop();
+                return;
+            }
             this.playPremiereFlourish();
         }, this.cycleDurationMs);
     }

@@ -801,22 +801,230 @@
 }
 
 @media (max-width: 650px) {
+    .showdown-page {
+        border-radius: 10px;
+    }
+
+    /* Reduce heavy spotlights so they don't wash out small screens */
+    .showdown-spotlight {
+        width: 8rem;
+        height: 36rem;
+        opacity: 0.24;
+    }
+
+    /* Stack topbar cleanly without squeezing brand + back button */
+    .showdown-topbar {
+        flex-wrap: wrap;
+        padding: 14px 16px 12px;
+        gap: 10px;
+    }
+
+    .showdown-brand-mark {
+        width: 34px;
+        height: 34px;
+        flex-shrink: 0;
+    }
+
+    .showdown-brand-meta span {
+        font-size: 13px;
+    }
+
+    .showdown-brand-meta small {
+        font-size: 9.5px;
+        letter-spacing: 0.1em;
+    }
+
+    .showdown-back-btn {
+        width: 100%;
+        justify-content: center;
+        padding: 9px 14px;
+        font-size: 12px;
+    }
+
+    /* Artboard outer frame */
     .showdown-artboard {
-        width: calc(100% - 20px);
-        padding: 34px 14px 28px;
+        width: calc(100% - 16px);
+        margin: 26px auto 18px;
+        padding: 34px 12px 24px;
+    }
+
+    .showdown-artboard-diamond {
+        width: 40px;
+        height: 40px;
+        top: -21px;
+        left: calc(50% - 20px);
+    }
+
+    /* Hero filmstrip */
+    .showdown-hero-filmstrip {
+        padding: 20px 8px;
+    }
+
+    .showdown-perfs {
+        left: 8px;
+        right: 8px;
+        height: 9px;
+    }
+
+    .showdown-hero-inner-grid {
+        min-height: auto;
+    }
+
+    .showdown-hero-copy {
+        padding: 26px 16px;
+    }
+
+    .showdown-kicker,
+    .showdown-eyebrow {
+        font-size: 10.5px;
+        letter-spacing: 0.12em;
+        flex-wrap: wrap;
+    }
+
+    .showdown-title {
+        font-size: clamp(28px, 8.5vw, 40px);
+    }
+
+    .showdown-tagline {
+        font-size: 13px;
+        margin-top: 12px;
+    }
+
+    .showdown-stamp {
+        width: 60px;
+        height: 60px;
+        margin-top: 14px;
+    }
+
+    .showdown-stamp strong {
+        font-size: 16px;
+    }
+
+    .showdown-hero-media {
+        min-height: 220px;
+        aspect-ratio: 4 / 3;
+    }
+
+    .showdown-media-label {
+        top: 10px;
+        left: 10px;
+        padding: 5px 9px;
+        font-size: 10px;
+    }
+
+    /* Premise */
+    .showdown-intro {
+        margin-top: 18px;
+        padding: 16px 16px 24px;
+    }
+
+    .showdown-intro h2 {
+        font-size: 24px;
+        letter-spacing: 0.08em;
+    }
+
+    .showdown-intro>p {
+        font-size: 13.5px;
+        line-height: 1.65;
+    }
+
+    /* Coordinators & Red Curtain Details */
+    .showdown-grid {
+        gap: 16px;
+        margin-top: 18px;
+    }
+
+    .showdown-coordinators-left {
+        padding: 22px 16px;
+    }
+
+    .showdown-details-content {
+        padding: 22px 16px;
+    }
+
+    .showdown-curtain {
+        width: 14%;
+        opacity: 0.7;
+    }
+
+    .showdown-coordinators-left h3,
+    .showdown-details-content h3 {
+        font-size: 24px;
+    }
+
+    .showdown-coord-list li,
+    .showdown-detail-item {
+        padding: 10px 12px;
+        font-size: 13.5px;
+    }
+
+    .detail-value {
+        font-size: 13.5px;
+    }
+
+    /* Accordion Program Regulations */
+    .showdown-rules {
+        margin-top: 18px;
+        padding: 20px 14px;
+    }
+
+    .showdown-rules-header h2 {
+        font-size: 24px;
+    }
+
+    .showdown-toggle-all-btn {
+        width: 100%;
+        text-align: center;
+    }
+
+    .showdown-accordion-trigger {
+        grid-template-columns: 32px 1fr 22px;
+        gap: 8px;
+        padding: 14px 12px;
+    }
+
+    .showdown-acc-num {
+        font-size: 15px;
+    }
+
+    .showdown-acc-title {
+        font-size: 17px;
+        line-height: 1.25;
     }
 
     .showdown-acc-body {
-        padding-left: 18px;
+        padding: 4px 12px 14px;
+    }
+
+    .showdown-acc-body li {
+        grid-template-columns: 32px 1fr;
+        gap: 8px;
+        font-size: 13.5px;
+        line-height: 1.55;
+    }
+
+    /* Marquee & Footer */
+    .showdown-marquee-strip {
+        margin-top: 18px;
+        padding: 10px 10px;
+    }
+
+    .showdown-marquee-strip span {
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-align: center;
     }
 
     .showdown-footer {
         flex-direction: column;
         text-align: center;
+        padding: 0 12px 24px;
+        gap: 12px;
     }
 
     .showdown-cta-btn {
         width: 100%;
         justify-content: center;
+        padding: 13px 18px;
     }
 }

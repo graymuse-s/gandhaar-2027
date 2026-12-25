@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useCinemaControls } from '../pages/CinemaControlsContext';
 
 export const LENS_RATIO_X = 0.78;
 export const LENS_RATIO_Y = 0.56;
@@ -48,6 +49,21 @@ export default function ProjectorBeamChoreo({
     const runStartRef = useRef(null);
     const isSettledRef = useRef(false);
     const lastPlayedTriggerRef = useRef(0);
+    const [eventBeamsEnabled, setEventBeamsEnabled] = useState(() =>
+        window.__GANDHAAR_BEAMS_ENABLED__ !== false
+    );
+
+    useEffect(() => {
+        const onBeamsToggle = (e) => {
+            if (typeof e.detail?.enabled === 'boolean') {
+                setEventBeamsEnabled(e.detail.enabled);
+            }
+        };
+        window.addEventListener('gandhaar:beams-toggle', onBeamsToggle);
+        return () => window.removeEventListener('gandhaar:beams-toggle', onBeamsToggle);
+    }, []);
+
+    const beamsActive = Boolean(active && eventBeamsEnabled);
 
     useEffect(() => {
         if (triggerKey > 0) {
@@ -150,12 +166,17 @@ export default function ProjectorBeamChoreo({
             const h = window.innerHeight;
             ctx.clearRect(0, 0, w, h);
 
+            if (!beamsActive) {
+                rafId = requestAnimationFrame(render);
+                return;
+            }
+
             const { originX, originY } = getOrigin(w, h);
             if (showReticle) {
                 drawReticle(originX, originY);
             }
 
-            if (!active || runStartRef.current === null) {
+            if (runStartRef.current === null) {
                 rafId = requestAnimationFrame(render);
                 return;
             }
@@ -216,7 +237,7 @@ export default function ProjectorBeamChoreo({
             window.removeEventListener('resize', resize);
         };
     }, [
-        active,
+        beamsActive,
         isLoading,
         triggerKey,
         lensAngleDeg,
@@ -243,7 +264,49 @@ export default function ProjectorBeamChoreo({
                 pointerEvents: 'none',
                 filter: 'blur(5px)',
                 zIndex: 60,
+                opacity: beamsActive ? 1 : 0,
+                transition: 'opacity 0.2s ease',
             }}
         />
+    );
+}
+
+export function CinemaHudControls(props) {
+    const ctx = useCinemaControls();
+
+    const isAudioMuted = props.isAudioMuted ?? ctx.isAudioMuted;
+    const beamsEnabled = props.beamsEnabled ?? ctx.beamsEnabled;
+    const onToggleAudio = props.onToggleAudio ?? ctx.toggleAudio;
+    const onToggleBeams = props.onToggleBeams ?? ctx.toggleBeams;
+
+    return (
+        <div className="cinema-hud-controls" role="group" aria-label="Projector controls">
+            <button
+                type="button"
+                onClick={onToggleAudio}
+                className="cinema-hud-btn"
+                aria-pressed={isAudioMuted}
+                title={isAudioMuted ? 'Unmute Projector Audio' : 'Mute Projector Audio'}
+            >
+                <span className="cinema-hud-icon" aria-hidden="true">
+                    {isAudioMuted ? '🔇' : '🔊'}
+                </span>
+                <span className="cinema-hud-label">
+                    {isAudioMuted ? 'Audio Off' : 'Audio On'}
+                </span>
+            </button>
+            <button
+                type="button"
+                onClick={onToggleBeams}
+                className="cinema-hud-btn"
+                aria-pressed={!beamsEnabled}
+                title={beamsEnabled ? 'Turn Off Projector Beams' : 'Turn On Projector Beams'}
+            >
+                <span className="cinema-hud-icon" aria-hidden="true">📽️</span>
+                <span className="cinema-hud-label">
+                    {beamsEnabled ? 'Beams On' : 'Beams Off'}
+                </span>
+            </button>
+        </div>
     );
 }

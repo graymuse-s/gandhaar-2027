@@ -52,6 +52,91 @@ const VELVET_REEL_CSS = `
   color: #fff0bc !important;
 }
 
+.vr-mobile-nav {
+  display: none;
+}
+
+@media (max-width: 650px) {
+  .vr-arrow-desktop {
+    display: none !important;
+  }
+
+  .vr-track {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    padding: 12px 16px 14px !important;
+    gap: 16px !important;
+    scroll-padding-inline: 16px !important;
+    scroll-snap-type: x mandatory !important;
+    overflow-x: auto !important;
+  }
+
+  .vr-track:not(.is-grid) .vr-card {
+    flex: 0 0 calc(100% - 8px) !important;
+    width: calc(100% - 8px) !important;
+    min-width: calc(100% - 8px) !important;
+    max-width: calc(100% - 8px) !important;
+    margin: 0 auto !important;
+    scroll-snap-align: center !important;
+  }
+
+  .vr-mobile-nav {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 4px 12px 6px !important;
+    margin: 0 !important;
+  }
+
+  .vr-mobile-nav .vr-arrow {
+    display: inline-flex !important;
+    position: static !important;
+    transform: none !important;
+    width: 44px !important;
+    height: 34px !important;
+    font-size: 1.35rem !important;
+    line-height: 1 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 6px !important;
+    background: rgba(7, 22, 36, 0.92) !important;
+    border: 1px solid rgba(247, 218, 146, 0.55) !important;
+    color: #f7da92 !important;
+    cursor: pointer !important;
+    backdrop-filter: none !important;
+    flex: 0 0 auto !important;
+  }
+
+  .vr-track.is-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    padding: 12px 12px 14px !important;
+    gap: 14px !important;
+  }
+
+  .vr-track.is-grid .vr-card {
+    flex: initial !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .vr-cta {
+    padding: 11px 12px !important;
+    font-size: 0.88rem !important;
+  }
+}
+
+@media (min-width: 651px) {
+  .vr-mobile-nav {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vr-track, .vr-card, .vr-poster-img, .vr-cta {
     animation: none !important;
@@ -170,10 +255,31 @@ export default function FilmstripRow({ chapter, viewMode = 'reel', onRegister })
                     </div>
 
                     {!isGridView && (
-                        <>
+                        <div className="vr-mobile-nav">
                             <button
                                 type="button"
                                 className="vr-arrow"
+                                onClick={() => scrollTrack(-1)}
+                                aria-label="Scroll filmstrip left"
+                            >
+                                ‹
+                            </button>
+                            <button
+                                type="button"
+                                className="vr-arrow"
+                                onClick={() => scrollTrack(1)}
+                                aria-label="Scroll filmstrip right"
+                            >
+                                ›
+                            </button>
+                        </div>
+                    )}
+
+                    {!isGridView && (
+                        <>
+                            <button
+                                type="button"
+                                className="vr-arrow vr-arrow-desktop"
                                 onClick={() => scrollTrack(-1)}
                                 style={{ ...styles.arrowBtn, left: '10px' }}
                                 aria-label="Scroll filmstrip left"
@@ -182,7 +288,7 @@ export default function FilmstripRow({ chapter, viewMode = 'reel', onRegister })
                             </button>
                             <button
                                 type="button"
-                                className="vr-arrow"
+                                className="vr-arrow vr-arrow-desktop"
                                 onClick={() => scrollTrack(1)}
                                 style={{ ...styles.arrowBtn, right: '10px' }}
                                 aria-label="Scroll filmstrip right"
@@ -194,13 +300,13 @@ export default function FilmstripRow({ chapter, viewMode = 'reel', onRegister })
 
                     <div
                         ref={trackRef}
-                        className="vr-track"
+                        className={`vr-track ${isGridView ? 'is-grid' : ''}`}
                         style={isGridView ? styles.gridTrack : styles.reelTrack}
                     >
                         {chapter.events.map((ev, idx) => (
                             <article
                                 key={ev.id}
-                                className="vr-card"
+                                className={`vr-card ${isGridView ? 'is-grid' : ''}`}
                                 style={{
                                     ...styles.card,
                                     width: isGridView ? 'auto' : '296px',

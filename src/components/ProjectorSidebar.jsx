@@ -5,7 +5,16 @@ const CYCLE_MS = 2200;
 const PROJECTOR_IMG = '/assets/projector-rig.png';
 const SWITCHBOARD_IMG = '/assets/switchboard-plate.jpg';
 
-const ROW_TOPS = ['14%', '25.8%', '37.6%', '49.4%', '61.2%', '73%', '84.8%'];
+const ROW_TOPS = [
+    '14%',
+    '24.1%',
+    '34.2%',
+    '44.3%',
+    '54.4%',
+    '64.5%',
+    '74.6%',
+    '84.8%',
+];
 
 export default function ProjectorSidebar({
     items = [],

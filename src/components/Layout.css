@@ -1,0 +1,177 @@
+.mobile-nav-toggle,
+.mobile-nav-backdrop {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    :root {
+        --sidebar-width: 260px;
+    }
+
+    .mobile-nav-toggle {
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        z-index: 160;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 190, 85, 0.5);
+        background: rgba(12, 15, 22, 0.94);
+        color: #f3d08a;
+        font-size: 1.15rem;
+        cursor: pointer;
+    }
+
+    .mobile-nav-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 140;
+        background: rgba(0, 0, 0, 0.65);
+    }
+
+    .projector-sidebar-drawer {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(270px, 82vw);
+        z-index: 150;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+    }
+
+    .projector-sidebar-drawer.is-open {
+        transform: translateX(0);
+    }
+
+    .projector-sidebar-drawer .gandhaar-sidebar {
+        position: relative !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        min-height: 100% !important;
+        z-index: 1 !important;
+    }
+
+    .layout-main-stage {
+        margin-left: 0 !important;
+        width: 100% !important;
+        padding: 72px 14px calc(24px + env(safe-area-inset-bottom)) !important;
+    }
+
+    .layout-stage-header {
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        gap: 10px !important;
+    }
+
+    .layout-title-area {
+        align-items: center !important;
+        text-align: center !important;
+        width: 100%;
+    }
+
+    .layout-controls-group {
+        justify-content: center !important;
+        width: 100%;
+    }
+}
+
+.layout-controls-group,
+.gandhaar-legacy-controls {
+    display: none !important;
+}
+
+.cinema-hud-controls {
+    position: fixed;
+    top: 14px;
+    right: 18px;
+    z-index: 170;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+}
+
+.cinema-hud-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(12, 15, 22, 0.92);
+    border: 1px solid rgba(255, 190, 85, 0.42);
+    color: #f3d08a;
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+}
+
+.cinema-hud-btn[aria-pressed='true'] {
+    border-color: rgba(243, 208, 138, 0.22);
+    color: rgba(243, 208, 138, 0.65);
+}
+
+@media (max-width: 768px) {
+    .cinema-hud-controls {
+        top: 14px;
+        right: 14px;
+        gap: 6px;
+    }
+
+    .cinema-hud-btn {
+        padding: 6px 10px;
+        font-size: 0.72rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .cinema-hud-label {
+        display: none;
+    }
+
+    .cinema-hud-btn {
+        padding: 7px 9px;
+    }
+}
+
+.reel-title-banner {
+    position: relative;
+    padding: 18px 22px 14px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.28);
+    background: linear-gradient(90deg,
+            rgba(86, 18, 32, 0.34) 0%,
+            rgba(20, 16, 28, 0.55) 55%,
+            transparent 100%);
+    border-radius: 12px 12px 0 0;
+}
+
+.reel-title-kicker {
+    display: none;
+}
+
+.reel-title-script {
+    margin: 0;
+    font-family: 'Great Vibes', 'Pinyon Script', 'Cinzel', cursive;
+    font-size: clamp(2.4rem, 5vw, 3.85rem);
+    font-weight: 400;
+    line-height: 1.08;
+    letter-spacing: 0.03em;
+    color: #fff3cf;
+    text-shadow:
+        0 0 10px rgba(255, 200, 87, 0.55),
+        0 0 26px rgba(212, 175, 55, 0.35),
+        0 0 46px rgba(177, 27, 58, 0.35);
+}
