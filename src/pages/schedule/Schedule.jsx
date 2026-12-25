@@ -41,8 +41,10 @@ export default function Schedule({ onNavigate }) {
     const [category, setCategory] = useState(() => loadView().category || "All");
     const [query, setQuery] = useState("");
     const [opening, setOpening] = useState(null);
+    const [showGate, setShowGate] = useState(false);
     const [lightsOff, setLightsOff] = useState(false);
     const rootRef = useRef(null);
+    const gateTimerRef = useRef(null);
 
     const activeDayKey = DAYS.length
         ? (DAYS.some((d) => d.key === dayKey)
@@ -79,11 +81,18 @@ export default function Schedule({ onNavigate }) {
         }
     }, [activeDayKey, activeCategory]);
 
-    // If the visitor returns with the browser Back button, clear the countdown
+    // If the visitor returns with the browser Back button, clear the transition
     useEffect(() => {
-        const reset = () => setOpening(null);
+        const reset = () => {
+            if (gateTimerRef.current) window.clearTimeout(gateTimerRef.current);
+            setOpening(null);
+            setShowGate(false);
+        };
         window.addEventListener("pageshow", reset);
-        return () => window.removeEventListener("pageshow", reset);
+        return () => {
+            window.removeEventListener("pageshow", reset);
+            if (gateTimerRef.current) window.clearTimeout(gateTimerRef.current);
+        };
     }, []);
 
     useEffect(() => {
@@ -151,19 +160,37 @@ export default function Schedule({ onNavigate }) {
 
     const finish = useCallback(() => {
         if (!opening) return;
+        if (gateTimerRef.current) window.clearTimeout(gateTimerRef.current);
+        const target = opening;
+        setShowGate(false);
         setOpening(null);
-        if (onNavigate) onNavigate(opening.href, opening.meta);
-        else window.location.assign(opening.href);
+        if (onNavigate) onNavigate(target.href, target.meta);
+        else window.location.assign(target.href);
     }, [opening, onNavigate]);
 
-    const openTicket = (event, href) => {
+    const openTicket = (event, href, options = {}) => {
         const meta = buildEventMeta(event);
+        const d = DAYS.find((x) => x.key === event.day);
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             if (onNavigate) onNavigate(href, meta);
             else window.location.assign(href);
             return;
         }
-        setOpening({ id: event.id, title: event.title, href, meta });
+        if (gateTimerRef.current) window.clearTimeout(gateTimerRef.current);
+        setOpening({
+            id: event.id,
+            title: event.title,
+            act: d?.act || "",
+            venue: event.venue || "",
+            accent: d?.accent || "#f2b01e",
+            href,
+            meta,
+        });
+        // Give the physical stub tear a crisp beat before the film gate dims in.
+        gateTimerRef.current = window.setTimeout(
+            () => setShowGate(true),
+            options.fromTear ? 90 : 180
+        );
     };
 
     return (
@@ -277,7 +304,15 @@ export default function Schedule({ onNavigate }) {
             <p className="gt-end">The End? Not yet.</p>
 
             {lightsOff && <div className="gt-torch" aria-hidden="true" />}
-            {opening && <Leader title={opening.title} onDone={finish} />}
+            {opening && showGate && (
+                <Leader
+                    title={opening.title}
+                    act={opening.act}
+                    venue={opening.venue}
+                    accent={opening.accent}
+                    onDone={finish}
+                />
+            )}
             </>
             )}
         </section>
