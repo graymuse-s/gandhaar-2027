@@ -1,380 +1,554 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
-export default function FilmstripRow({ chapter, onRegister }) {
-    const trackRef = useRef(null);
-    const [isGridView, setIsGridView] = useState(false);
+const VELVET_REEL_CSS = `
+@keyframes vrCardEnter {
+  0%   { opacity: 0; transform: translateY(14px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0)    scale(1); }
+}
+@keyframes vrBulbPulse {
+  0%, 100% { opacity: 0.95; transform: scale(1); }
+  50%      { opacity: 0.45; transform: scale(0.82); }
+}
 
-    const scrollTrack = (dir) => {
-        if (!trackRef.current) return;
-        trackRef.current.scrollBy({
-            left: dir * 340,
-            behavior: 'smooth',
-        });
-    };
+.vr-track {
+  scrollbar-width: thin;
+  scrollbar-color: #d9af60 rgba(7, 22, 36, 0.7);
+  scroll-snap-type: x proximity;
+}
+.vr-track::-webkit-scrollbar { height: 7px; }
+.vr-track::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #856433, #f7da92);
+  border-radius: 999px;
+}
 
+.vr-card {
+  scroll-snap-align: start;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+}
+.vr-card:hover {
+  transform: translateY(-5px);
+  border-color: #f7da92 !important;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.72), 0 0 22px rgba(217, 175, 96, 0.22) !important;
+}
+.vr-card:hover .vr-poster-img {
+  transform: scale(1.05);
+}
+.vr-poster-img {
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vr-cta {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+.vr-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 0 18px rgba(255, 59, 92, 0.35), 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+.vr-arrow:hover {
+  background: rgba(217, 175, 96, 0.22) !important;
+  color: #fff0bc !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vr-track, .vr-card, .vr-poster-img, .vr-cta {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+`;
+
+function MarqueeBulbStrip({ count = 28 }) {
     return (
-        <div style={styles.filmWrapper}>
-            <div style={styles.chapterHeader}>
-                <div>
-                    <span style={{ ...styles.dayBadge, color: chapter.accent }}>
-                        {chapter.dayLabel}
-                    </span>
-                    <h2 style={styles.chapterTitle}>{chapter.title}</h2>
-                    <span style={styles.chapterSub}>{chapter.subtitle}</span>
-                </div>
-
-                <div style={styles.chapterControls}>
-                    <span style={styles.eventCount}>{chapter.events.length} Events</span>
-
-                    <button
-                        type="button"
-                        onClick={() => setIsGridView((prev) => !prev)}
-                        style={{
-                            ...styles.modeBtn,
-                            borderColor: isGridView ? chapter.accent : 'rgba(255,255,255,0.2)',
-                            color: isGridView ? chapter.accent : '#f4f1ea',
-                        }}
-                    >
-                        {isGridView ? '⇆ Reel View' : '⊞ Grid View'}
-                    </button>
-                </div>
-            </div>
-
-            <div style={styles.filmStripBody}>
-                <div style={styles.sprocketBar}>
-                    <span style={styles.filmStamp}>{chapter.filmCode}</span>
-                    <div style={styles.sprocketRow}>
-                        {Array.from({ length: 28 }).map((_, idx) => (
-                            <span key={idx} style={styles.sprocketHole} />
-                        ))}
-                    </div>
-                    <span style={styles.filmStamp}>FRAME 01 — {chapter.events.length}</span>
-                </div>
-
-                {!isGridView && (
-                    <>
-                        <button
-                            type="button"
-                            onClick={() => scrollTrack(-1)}
-                            style={{ ...styles.arrowBtn, left: '8px' }}
-                            aria-label="Scroll Left"
-                        >
-                            ‹
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => scrollTrack(1)}
-                            style={{ ...styles.arrowBtn, right: '8px' }}
-                            aria-label="Scroll Right"
-                        >
-                            ›
-                        </button>
-                    </>
-                )}
-
-                <div
-                    ref={trackRef}
-                    style={isGridView ? styles.verticalGrid : styles.horizontalTrack}
-                >
-                    {chapter.events.map((ev) => (
-                        <article
-                            key={ev.id}
-                            style={{
-                                ...styles.card,
-                                borderColor: `${chapter.accent}66`,
-                                minWidth: isGridView ? 'unset' : '295px',
-                                maxWidth: isGridView ? 'unset' : '295px',
-                            }}
-                        >
-                            <div style={styles.cardTop}>
-                                <span style={{ ...styles.sceneTag, color: chapter.accent }}>
-                                    SCENE {ev.id}
-                                </span>
-                                <span style={styles.categoryPill}>{ev.category}</span>
-                            </div>
-
-                            <div style={styles.imageFrame}>
-                                <img src={ev.image} alt={ev.title} style={styles.cardImage} />
-                                <div style={styles.dateOverlay}>
-                                    {ev.date} • {ev.time}
-                                </div>
-                            </div>
-
-                            <div style={styles.cardBody}>
-                                <h3 style={styles.eventTitle}>{ev.title}</h3>
-
-                                <div style={styles.metaList}>
-                                    <div style={styles.metaItem}>
-                                        <span style={styles.metaLabel}>Venue:</span> {ev.venue}
-                                    </div>
-                                    <div style={styles.metaRowSplit}>
-                                        <span>
-                                            <strong style={styles.metaLabel}>Team:</strong> {ev.teamSize}
-                                        </span>
-                                        <span>
-                                            <strong style={styles.metaLabel}>Entry:</strong> {ev.participation}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    onClick={() => onRegister(ev, chapter)}
-                                    style={{
-                                        ...styles.registerBtn,
-                                        borderColor: chapter.accent,
-                                        color: chapter.accent,
-                                        boxShadow: `0 0 12px ${chapter.accent}25`,
-                                    }}
-                                >
-                                    REGISTER NOW
-                                </button>
-                            </div>
-                        </article>
-                    ))}
-                </div>
-
-                <div style={styles.sprocketBar}>
-                    <span style={styles.filmStamp}>▶ 35mm SAFETY FILM</span>
-                    <div style={styles.sprocketRow}>
-                        {Array.from({ length: 28 }).map((_, idx) => (
-                            <span key={idx} style={styles.sprocketHole} />
-                        ))}
-                    </div>
-                    <span style={styles.filmStamp}>GANDHAAR ARCHIVE</span>
-                </div>
-            </div>
+        <div style={styles.bulbStrip} aria-hidden="true">
+            {Array.from({ length: count }).map((_, i) => (
+                <span
+                    key={i}
+                    style={{
+                        ...styles.bulb,
+                        animation: `vrBulbPulse 2.2s ease-in-out ${(i % 6) * 0.25}s infinite`,
+                    }}
+                />
+            ))}
         </div>
     );
 }
 
+function SprocketRow({ shiftPx, reverse = false }) {
+    return (
+        <div
+            style={{
+                ...styles.sprocketRow,
+                transform: `translateX(${reverse ? -shiftPx : shiftPx}px)`,
+                transition: 'transform 0.32s cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+        >
+            {Array.from({ length: 26 }).map((_, idx) => (
+                <span key={idx} style={styles.sprocketHole} />
+            ))}
+        </div>
+    );
+}
+
+export default function FilmstripRow({ chapter, viewMode = 'reel', onRegister }) {
+    const shellRef = useRef(null);
+    const trackRef = useRef(null);
+
+    const [revealed, setRevealed] = useState(false);
+    const [shiftDir, setShiftDir] = useState(0); // -1 left, 1 right
+
+    const isGridView = viewMode === 'grid';
+    const accent = chapter.accent || '#d9af60';
+
+    useEffect(() => {
+        const el = shellRef.current;
+        if (!el) return undefined;
+
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setRevealed(true);
+                    observer.disconnect();
+                }
+            },
+            { threshold: 0.12, rootMargin: '0px 0px -24px 0px' }
+        );
+
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
+
+    const scrollTrack = (dir) => {
+        const el = trackRef.current;
+        if (!el) return;
+        const step = Math.max(300, Math.round(el.clientWidth * 0.75));
+        setShiftDir(dir);
+        el.scrollBy({ left: dir * step, behavior: 'smooth' });
+        window.setTimeout(() => setShiftDir(0), 340);
+    };
+
+    return (
+        <section
+            ref={shellRef}
+            data-chapter-id={chapter.id}
+            style={{
+                ...styles.shell,
+                opacity: revealed ? 1 : 0,
+                transform: revealed ? 'translateY(0)' : 'translateY(28px)',
+                transition: 'opacity 0.6s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+        >
+            <style>{VELVET_REEL_CSS}</style>
+
+            <MarqueeBulbStrip count={30} />
+
+            <div style={styles.surface}>
+                <header style={styles.header}>
+                    <div style={styles.headerCopy}>
+                        <div style={styles.eyebrowRow}>
+                            <span style={{ ...styles.dayTag, color: accent }}>
+                                {chapter.dayLabel}
+                            </span>
+                            <span style={styles.codeTag}>{chapter.filmCode || '35MM REEL'}</span>
+                        </div>
+                        <h2 style={styles.title}>{chapter.title}</h2>
+                        {chapter.subtitle && <p style={styles.subtitle}>{chapter.subtitle}</p>}
+                    </div>
+
+                    <div style={styles.actions}>
+                        <span style={styles.countPill}>{chapter.events.length} Scenes</span>
+                    </div>
+                </header>
+
+                <div style={styles.reelFrame}>
+                    <div style={styles.sprocketBar}>
+                        <span style={styles.stamp}>▶ GATE A</span>
+                        <SprocketRow shiftPx={shiftDir * -18} />
+                        <span style={styles.stamp}>01—{String(chapter.events.length).padStart(2, '0')}</span>
+                    </div>
+
+                    {!isGridView && (
+                        <>
+                            <button
+                                type="button"
+                                className="vr-arrow"
+                                onClick={() => scrollTrack(-1)}
+                                style={{ ...styles.arrowBtn, left: '10px' }}
+                                aria-label="Scroll filmstrip left"
+                            >
+                                ‹
+                            </button>
+                            <button
+                                type="button"
+                                className="vr-arrow"
+                                onClick={() => scrollTrack(1)}
+                                style={{ ...styles.arrowBtn, right: '10px' }}
+                                aria-label="Scroll filmstrip right"
+                            >
+                                ›
+                            </button>
+                        </>
+                    )}
+
+                    <div
+                        ref={trackRef}
+                        className="vr-track"
+                        style={isGridView ? styles.gridTrack : styles.reelTrack}
+                    >
+                        {chapter.events.map((ev, idx) => (
+                            <article
+                                key={ev.id}
+                                className="vr-card"
+                                style={{
+                                    ...styles.card,
+                                    width: isGridView ? 'auto' : '296px',
+                                    minWidth: isGridView ? '0' : '296px',
+                                    borderColor: `${accent}66`,
+                                    animation: `vrCardEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(idx * 45, 220)}ms both`,
+                                }}
+                            >
+                                <div style={styles.cardHeader}>
+                                    <span style={{ ...styles.sceneCode, color: accent }}>
+                                        SCENE {ev.id}
+                                    </span>
+                                    <span style={styles.categoryBadge}>{ev.category}</span>
+                                </div>
+
+                                <div style={styles.posterBox}>
+                                    <img
+                                        src={ev.image}
+                                        alt={ev.title}
+                                        className="vr-poster-img"
+                                        style={styles.posterImg}
+                                    />
+                                    <div style={styles.posterScrim} />
+                                </div>
+
+                                <div style={styles.scheduleBar}>
+                                    <span>{ev.date}</span>
+                                    <span>•</span>
+                                    <span>{ev.time}</span>
+                                </div>
+
+                                <div style={styles.cardBody}>
+                                    <h3 style={styles.eventTitle}>{ev.title}</h3>
+
+                                    <dl style={styles.metaGrid}>
+                                        <div style={styles.metaFull}>
+                                            <dt style={styles.metaKey}>Venue</dt>
+                                            <dd style={styles.metaVal}>{ev.venue}</dd>
+                                        </div>
+                                        <div>
+                                            <dt style={styles.metaKey}>Team</dt>
+                                            <dd style={styles.metaVal}>{ev.teamSize}</dd>
+                                        </div>
+                                        <div>
+                                            <dt style={styles.metaKey}>Entry</dt>
+                                            <dd style={styles.metaVal}>{ev.participation}</dd>
+                                        </div>
+                                    </dl>
+
+                                    <button
+                                        type="button"
+                                        className="vr-cta"
+                                        onClick={() => onRegister(ev, chapter)}
+                                        style={{
+                                            ...styles.ctaBtn,
+                                            borderColor: accent,
+                                        }}
+                                    >
+                                        REGISTER NOW
+                                    </button>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
+
+                    <div style={styles.sprocketBar}>
+                        <span style={styles.stamp}>GANDHAAR &apos;27</span>
+                        <SprocketRow shiftPx={shiftDir * -18} reverse />
+                        <span style={styles.stamp}>24 FPS</span>
+                    </div>
+                </div>
+            </div>
+
+            <MarqueeBulbStrip count={30} />
+        </section>
+    );
+}
+
 const styles = {
-    filmWrapper: {
-        marginBottom: '28px',
+    shell: {
+        position: 'relative',
+        borderRadius: '14px',
+        padding: '8px 10px',
+        background:
+            'linear-gradient(145deg, #2b0d14 0%, #120b16 48%, #091726 100%)',
+        border: '1.5px solid rgba(217, 175, 96, 0.55)',
+        boxShadow:
+            '0 22px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(247, 218, 146, 0.22)',
+        overflow: 'hidden',
     },
-    chapterHeader: {
+    bulbStrip: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: '4px 10px',
+        gap: '6px',
+    },
+    bulb: {
+        width: '6px',
+        height: '6px',
+        borderRadius: '50%',
+        background: '#ffe69c',
+        boxShadow: '0 0 8px rgba(255, 214, 118, 0.9)',
+        flexShrink: 0,
+    },
+    surface: {
+        borderRadius: '10px',
+        padding: '18px 16px 14px',
+        background:
+            'radial-gradient(circle at 15% 0%, rgba(255, 59, 92, 0.14), transparent 45%), radial-gradient(circle at 88% 0%, rgba(217, 175, 96, 0.14), transparent 48%), linear-gradient(180deg, rgba(11, 22, 36, 0.96) 0%, rgba(6, 12, 21, 0.98) 100%)',
+        border: '1px solid rgba(247, 218, 146, 0.24)',
+    },
+    header: {
         display: 'flex',
         flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'flex-end',
-        gap: '12px',
-        marginBottom: '10px',
-        padding: '0 4px',
+        gap: '14px',
+        marginBottom: '14px',
+        paddingBottom: '12px',
+        borderBottom: '1px solid rgba(217, 175, 96, 0.24)',
     },
-    dayBadge: {
-        fontSize: '0.75rem',
+    headerCopy: { minWidth: 0 },
+    eyebrowRow: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '10px',
+        marginBottom: '4px',
+    },
+    dayTag: {
+        fontSize: '0.76rem',
         fontWeight: 700,
         letterSpacing: '0.16em',
-        display: 'block',
+        textTransform: 'uppercase',
     },
-    chapterTitle: {
-        fontFamily: 'var(--font-display)',
-        fontSize: '1.45rem',
-        letterSpacing: '0.06em',
-        color: '#ffffff',
+    codeTag: {
+        fontSize: '0.68rem',
+        letterSpacing: '0.14em',
+        color: '#b8a37b',
+        padding: '2px 7px',
+        borderRadius: '4px',
+        border: '1px solid rgba(217, 175, 96, 0.25)',
     },
-    chapterSub: {
-        fontSize: '0.82rem',
-        color: '#9da3ae',
+    title: {
+        margin: 0,
+        fontFamily: "'Oswald', sans-serif",
+        fontSize: 'clamp(1.35rem, 2.4vw, 1.85rem)',
+        fontWeight: 600,
+        letterSpacing: '0.08em',
+        textTransform: 'uppercase',
+        color: '#fff2cf',
     },
-    chapterControls: {
+    subtitle: {
+        margin: '4px 0 0',
+        fontSize: '0.84rem',
+        color: '#c2ae88',
+    },
+    actions: {
         display: 'flex',
         alignItems: 'center',
         gap: '10px',
     },
-    eventCount: {
-        fontSize: '0.78rem',
-        color: '#9da3ae',
-        background: 'rgba(255,255,255,0.05)',
-        padding: '4px 10px',
+    countPill: {
+        fontSize: '0.76rem',
+        color: '#f7da92',
+        background: 'rgba(217, 175, 96, 0.12)',
+        border: '1px solid rgba(217, 175, 96, 0.35)',
+        padding: '5px 11px',
         borderRadius: '999px',
     },
-    modeBtn: {
-        background: '#14161b',
-        border: '1px solid',
-        borderRadius: '6px',
-        padding: '6px 12px',
-        fontSize: '0.78rem',
-        fontWeight: 600,
-        cursor: 'pointer',
-        transition: 'all 0.2s ease',
-    },
-    filmStripBody: {
+    reelFrame: {
         position: 'relative',
-        background: 'linear-gradient(180deg, #121316 0%, #0a0b0d 100%)',
-        borderTop: '2px solid #2c2f36',
-        borderBottom: '2px solid #2c2f36',
         borderRadius: '8px',
-        padding: '8px 0',
-        boxShadow: '0 14px 32px rgba(0,0,0,0.75)',
+        background: 'rgba(4, 9, 16, 0.88)',
+        border: '1px solid rgba(217, 175, 96, 0.22)',
+        padding: '6px 0',
     },
     sprocketBar: {
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '3px 14px',
         gap: '12px',
+        padding: '4px 14px',
         overflow: 'hidden',
     },
-    filmStamp: {
-        fontFamily: 'var(--font-display)',
-        fontSize: '0.65rem',
-        letterSpacing: '0.14em',
-        color: '#c89b4b',
+    stamp: {
+        fontSize: '0.64rem',
+        letterSpacing: '0.16em',
+        color: '#d9af60',
         whiteSpace: 'nowrap',
         opacity: 0.85,
     },
     sprocketRow: {
         display: 'flex',
-        gap: '18px',
-        overflow: 'hidden',
+        gap: '12px',
         flex: 1,
         justifyContent: 'center',
+        overflow: 'hidden',
     },
     sprocketHole: {
-        width: '13px',
-        height: '18px',
-        minWidth: '13px',
-        borderRadius: '3px',
-        backgroundColor: '#050607',
-        border: '1px solid #262930',
-        boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.95)',
-    },
-    horizontalTrack: {
-        display: 'flex',
-        gap: '18px',
-        overflowX: 'auto',
-        scrollBehavior: 'smooth',
-        padding: '14px 44px',
-    },
-    verticalGrid: {
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(275px, 1fr))',
-        gap: '18px',
-        padding: '16px 20px',
+        width: '12px',
+        height: '14px',
+        minWidth: '12px',
+        borderRadius: '2px',
+        background: '#09111c',
+        border: '1px solid rgba(217, 175, 96, 0.38)',
     },
     arrowBtn: {
         position: 'absolute',
         top: '50%',
         transform: 'translateY(-50%)',
-        zIndex: 10,
-        width: '32px',
-        height: '58px',
-        borderRadius: '6px',
-        background: 'rgba(12, 13, 16, 0.88)',
-        border: '1px solid rgba(255, 190, 85, 0.45)',
-        color: '#ffbe55',
-        fontSize: '1.6rem',
-        cursor: 'pointer',
+        zIndex: 12,
+        width: '36px',
+        height: '66px',
+        borderRadius: '8px',
+        background: 'rgba(7, 22, 36, 0.92)',
+        border: '1px solid rgba(247, 218, 146, 0.55)',
+        color: '#f7da92',
+        fontSize: '1.75rem',
+        lineHeight: 1,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        boxShadow: '0 4px 14px rgba(0,0,0,0.8)',
+        cursor: 'pointer',
+        backdropFilter: 'blur(4px)',
+    },
+    reelTrack: {
+        display: 'flex',
+        gap: '18px',
+        overflowX: 'auto',
+        scrollBehavior: 'smooth',
+        padding: '14px 48px 16px',
+    },
+    gridTrack: {
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(268px, 1fr))',
+        gap: '18px',
+        padding: '14px 16px 16px',
     },
     card: {
-        background: 'linear-gradient(180deg, #191c22 0%, #101216 100%)',
-        border: '1.5px solid',
+        flexShrink: 0,
         borderRadius: '10px',
+        border: '1.5px solid',
+        background: 'linear-gradient(180deg, #132236 0%, #09111d 100%)',
         overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
-        boxShadow: '0 8px 20px rgba(0,0,0,0.65)',
+        boxShadow: '0 10px 24px rgba(0, 0, 0, 0.55)',
     },
-    cardTop: {
+    cardHeader: {
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
+        gap: '8px',
         padding: '8px 12px',
-        background: 'rgba(0,0,0,0.35)',
+        background: 'rgba(4, 9, 16, 0.65)',
+        borderBottom: '1px solid rgba(217, 175, 96, 0.16)',
     },
-    sceneTag: {
-        fontFamily: 'var(--font-display)',
-        fontSize: '0.82rem',
+    sceneCode: {
+        fontSize: '0.76rem',
         fontWeight: 700,
-        letterSpacing: '0.12em',
+        letterSpacing: '0.14em',
     },
-    categoryPill: {
+    categoryBadge: {
         fontSize: '0.68rem',
-        background: 'rgba(255,255,255,0.08)',
+        color: '#e6dcc6',
+        background: 'rgba(255, 255, 255, 0.08)',
         padding: '2px 8px',
         borderRadius: '4px',
-        color: '#d1d5db',
-    },
-    imageFrame: {
-        position: 'relative',
-        height: '142px',
-        margin: '0 10px',
-        borderRadius: '6px',
-        overflow: 'hidden',
-        border: '1px solid rgba(255,255,255,0.12)',
-    },
-    cardImage: {
-        width: '100%',
-        height: '100%',
-        objectFit: 'cover',
-    },
-    dateOverlay: {
-        position: 'absolute',
-        bottom: '6px',
-        left: '6px',
-        right: '6px',
-        background: 'rgba(5, 6, 8, 0.94)',
-        border: '1px solid rgba(255, 190, 85, 0.35)',
-        borderRadius: '4px',
-        padding: '4px 8px',
-        fontSize: '0.72rem',
-        fontWeight: 600,
-        color: '#ffbe55',
-        textAlign: 'center',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.9)',
-    },
-    cardBody: {
-        padding: '12px',
-        display: 'flex',
-        flexDirection: 'column',
-        flex: 1,
-        gap: '8px',
-    },
-    eventTitle: {
-        fontFamily: 'var(--font-display)',
-        fontSize: '1.15rem',
-        letterSpacing: '0.04em',
-        color: '#f8fafc',
-    },
-    metaList: {
-        fontSize: '0.76rem',
-        color: '#b0b7c3',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '4px',
-        flex: 1,
-    },
-    metaItem: {
         whiteSpace: 'nowrap',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
+        maxWidth: '150px',
     },
-    metaRowSplit: {
-        display: 'flex',
-        justifyContent: 'space-between',
-        gap: '6px',
+    posterBox: {
+        position: 'relative',
+        height: '152px',
+        overflow: 'hidden',
+        background: '#060c14',
     },
-    metaLabel: {
-        color: '#e2e8f0',
-        fontWeight: 600,
-    },
-    registerBtn: {
-        marginTop: '4px',
+    posterImg: {
         width: '100%',
-        padding: '8px',
-        background: 'rgba(0,0,0,0.45)',
-        border: '1.5px solid',
+        height: '100%',
+        objectFit: 'cover',
+        display: 'block',
+    },
+    posterScrim: {
+        position: 'absolute',
+        inset: 0,
+        background: 'linear-gradient(180deg, transparent 52%, rgba(6, 12, 20, 0.78) 100%)',
+        pointerEvents: 'none',
+    },
+    scheduleBar: {
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: '6px',
+        padding: '6px 10px',
+        fontSize: '0.72rem',
+        fontWeight: 600,
+        color: '#1b1205',
+        background: 'linear-gradient(90deg, #c9943b, #f7da92, #c9943b)',
+    },
+    cardBody: {
+        padding: '13px 14px 14px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        flex: 1,
+    },
+    eventTitle: {
+        margin: 0,
+        fontFamily: "'Oswald', sans-serif",
+        fontSize: '1.16rem',
+        letterSpacing: '0.04em',
+        color: '#fff6e0',
+    },
+    metaGrid: {
+        margin: 0,
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gap: '8px 10px',
+        fontSize: '0.75rem',
+        flex: 1,
+    },
+    metaFull: { gridColumn: '1 / -1' },
+    metaKey: {
+        fontSize: '0.64rem',
+        textTransform: 'uppercase',
+        letterSpacing: '0.1em',
+        color: '#b8a37b',
+    },
+    metaVal: {
+        margin: '1px 0 0',
+        color: '#efe7d6',
+        lineHeight: 1.35,
+    },
+    ctaBtn: {
+        marginTop: 'auto',
+        width: '100%',
+        padding: '9px 12px',
         borderRadius: '6px',
-        fontFamily: 'var(--font-display)',
+        border: '1px solid',
+        background: 'linear-gradient(180deg, #8b1d35 0%, #4e0f1e 100%)',
+        color: '#fff0c2',
+        fontFamily: "'Oswald', sans-serif",
         fontSize: '0.9rem',
         fontWeight: 600,
-        letterSpacing: '0.12em',
+        letterSpacing: '0.14em',
         cursor: 'pointer',
-        transition: 'all 0.2s ease',
     },
 };

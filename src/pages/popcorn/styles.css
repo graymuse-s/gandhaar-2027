@@ -1,0 +1,186 @@
+html,
+body {
+    background: #021f33;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 1400px;
+}
+
+.paradiso-img {
+    margin: 0 auto;
+    width: min(56vw, 560px);
+    min-width: 340px;
+    transform-origin: 50% 50%;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+    z-index: 5;
+}
+
+.paradiso-img svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* Front camera POV screen showing what she is shocked at */
+#front-screen-view {
+    position: fixed;
+    width: min(76vw, 680px);
+    aspect-ratio: 16 / 10;
+    border-radius: 18px;
+    border: 6px solid #f6d82f;
+    background: radial-gradient(circle at 50% 50%, #1c2f4f 0%, #050c18 100%);
+    box-shadow: 0 0 60px rgba(246, 216, 47, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    opacity: 0;
+    pointer-events: none;
+    backface-visibility: hidden;
+    z-index: 15;
+}
+
+#front-screen-view .screen-glow {
+    font-size: clamp(22px, 3.6vmin, 38px);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #f6d82f;
+    text-shadow: 0 0 24px rgba(246, 216, 47, 0.9);
+    margin: 0;
+}
+
+.play-button {
+    border-radius: 10px;
+    position: fixed;
+    z-index: 50;
+    top: 16px;
+    right: 16px;
+    width: 78px;
+    height: 68px;
+    padding: 8px;
+    background: #ffffff;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+}
+
+.play-button p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: #021f33;
+}
+
+.lemon-play {
+    width: 28px;
+    height: 36px;
+    display: block;
+    margin: 0 auto;
+}
+
+/* Dramatic white flash */
+#dramatic-flash {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle, #fffbe0 0%, #ffffff 45%, rgba(255, 215, 0, 0) 80%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 60;
+}
+
+/* Rotating golden light rays */
+#light-burst {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: 180vmax;
+    height: 180vmax;
+    transform: translate(-50%, -50%) scale(0.2);
+    background: repeating-conic-gradient(from 0deg,
+            rgba(246, 216, 47, 0.35) 0deg 8deg,
+            rgba(246, 216, 47, 0) 8deg 24deg);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 55;
+    mix-blend-mode: screen;
+}
+
+/* Star Reveal Overlay */
+#star-reveal-stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 70;
+}
+
+#star-reveal-stage.active {
+    pointer-events: auto;
+}
+
+#star-photo-wrap {
+    width: min(74vmin, 560px);
+    aspect-ratio: 1 / 1;
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%,
+            79% 91%, 50% 70%, 21% 91%, 32% 57%,
+            2% 35%, 39% 35%);
+    transform: scale(0.05) rotate(-180deg);
+    filter: drop-shadow(0 0 35px rgba(246, 216, 47, 0.9));
+    background: #f6d82f;
+    padding: 6px;
+}
+
+#star-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%,
+            79% 91%, 50% 70%, 21% 91%, 32% 57%,
+            2% 35%, 39% 35%);
+    display: block;
+}
+
+#replay-btn {
+    margin-top: 24px;
+    padding: 10px 22px;
+    border: 0;
+    border-radius: 999px;
+    background: #f6d82f;
+    color: #021f33;
+    font-weight: 800;
+    font-size: 15px;
+    cursor: pointer;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+    opacity: 0;
+}
+
+/* Flying Emojis */
+#emoji-burst {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 80;
+    overflow: hidden;
+}
+
+.burst-emoji {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    font-size: clamp(28px, 4.5vmin, 48px);
+    will-change: transform, opacity;
+    user-select: none;
+}

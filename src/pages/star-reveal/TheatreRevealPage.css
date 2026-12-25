@@ -1,0 +1,242 @@
+.theatre-reveal-page {
+    position: relative;
+    background: #060307;
+    margin: 0 auto;
+    padding: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    min-height: calc(100vh - 32px);
+    overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif;
+}
+
+.theatre-reveal-page * {
+    box-sizing: border-box;
+}
+
+/* Stage-scoped camera container with 3D perspective for the 180° rotation */
+#theatre-viewport {
+    position: relative;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: inherit;
+    overflow: hidden;
+    perspective: 1500px;
+    background: radial-gradient(circle at 50% 35%, #240814 0%, #090309 75%);
+}
+
+/* World track that slides & rotates 180° through the theatre to the screen */
+#world-track {
+    position: relative;
+    width: 300%;
+    height: 100%;
+    display: flex;
+    transform-style: preserve-3d;
+    will-change: transform;
+}
+
+/* Scene 1: Girl in theatre */
+#scene-girl {
+    position: relative;
+    width: calc(100% / 3);
+    height: 100%;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+#scene-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    transform-origin: 50% 55%;
+    will-change: transform, opacity;
+}
+
+/* Blurred, smaller background audience layer so the girl keeps the spotlight */
+#theater-crowd-back {
+    filter: blur(4.2px) brightness(0.68) saturate(0.85);
+    transform-origin: 640px 360px;
+}
+
+/* Scene 2: Full packed theatre aisle / rows during 180° rotation */
+#scene-aisle {
+    position: relative;
+    width: calc(100% / 3);
+    height: 100%;
+    flex-shrink: 0;
+    overflow: hidden;
+    background: linear-gradient(180deg, #0b0610 0%, #190916 55%, #060308 100%);
+}
+
+#scene-aisle svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* Scene 3: Centered cinema screen reveal */
+#scene-screen {
+    position: relative;
+    width: calc(100% / 3);
+    height: 100%;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    padding: 28px;
+    background: radial-gradient(circle at 50% 48%, rgba(246, 216, 47, 0.14), rgba(4, 7, 15, 0.98) 74%);
+    overflow: hidden;
+}
+
+#scene-screen>#screen-frame,
+#scene-screen>.screen-actions {
+    position: relative;
+    z-index: 4;
+}
+
+#light-burst {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 220%;
+    height: 220%;
+    transform: translate(-50%, -50%) scale(0.25);
+    background: repeating-conic-gradient(from 0deg,
+            rgba(246, 216, 47, 0.22) 0deg 8deg,
+            rgba(246, 216, 47, 0) 8deg 24deg);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1;
+    mix-blend-mode: screen;
+}
+
+#screen-frame {
+    position: relative;
+    width: min(88%, 940px);
+    aspect-ratio: 16 / 9;
+    border-radius: 16px;
+    border: 6px solid #f6d82f;
+    overflow: hidden;
+    background: #071324;
+    box-shadow: 0 32px 100px rgba(0, 0, 0, 0.85), 0 0 60px rgba(246, 216, 47, 0.35);
+    z-index: 4;
+    margin: 0 auto;
+}
+
+#reveal-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.screen-actions {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    justify-content: center;
+    margin-top: 22px;
+    z-index: 5;
+}
+
+#back-btn {
+    padding: 10px 24px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 15px;
+    cursor: pointer;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    transition: transform 0.15s ease;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff6c2;
+    border: 2px solid #f6d82f;
+}
+
+#back-btn:hover {
+    transform: scale(1.05);
+}
+
+/* Reveal button inside the right stage */
+.reveal-button {
+    border-radius: 12px;
+    position: absolute;
+    z-index: 90;
+    top: 18px;
+    right: 18px;
+    min-width: 96px;
+    padding: 10px 14px;
+    background: #ffffff;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    border: 2px solid #f6d82f;
+    transition: transform 0.15s ease;
+}
+
+.reveal-button:hover {
+    transform: scale(1.05);
+}
+
+.reveal-button p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #021f33;
+    text-transform: uppercase;
+}
+
+.lemon-play {
+    width: 28px;
+    height: 34px;
+    display: block;
+    margin: 0 auto;
+}
+
+/* Subtle motion-blur wipe during the rotation */
+#pan-motion-blur {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0;
+    background: linear-gradient(90deg,
+            rgba(6, 3, 7, 0) 0%,
+            rgba(255, 232, 117, 0.09) 35%,
+            rgba(255, 251, 224, 0.28) 50%,
+            rgba(255, 232, 117, 0.09) 65%,
+            rgba(6, 3, 7, 0) 100%);
+    backdrop-filter: blur(3px);
+}
+
+#dramatic-flash {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%,
+            rgba(255, 251, 224, 0.85) 0%,
+            rgba(246, 216, 47, 0.25) 45%,
+            rgba(6, 3, 7, 0) 85%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 60;
+}
+
+#emoji-burst {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 80;
+    overflow: hidden;
+}
+
+.burst-emoji {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    font-size: clamp(26px, 4.2vmin, 48px);
+    will-change: transform, opacity;
+    user-select: none;
+}

@@ -107,6 +107,33 @@ class CinemaAudioEngine {
         }
     }
 
+    // Swell-and-launch cue timed to beam convergence
+    playBeamConvergence() {
+        if (this.muted) return;
+        try {
+            this.init();
+            const now = this.ctx.currentTime;
+
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.55);
+            osc.frequency.exponentialRampToValueAtTime(220, now + 0.85);
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.08, now + 0.5);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.92);
+        } catch {
+            // Ignore if audio context is blocked before user gesture
+        }
+    }
+
     startLoadingLoop() {
         this.stopLoadingLoop();
         this.playPremiereFlourish();

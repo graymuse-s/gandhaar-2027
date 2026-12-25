@@ -1,53 +1,10 @@
 export const FALLBACK_CHAPTERS = [
     {
         id: 'day1',
-        dayLabel: 'DAY 1 • JAN 27',
-        title: 'RE:WIND, REPLAY!',
-        subtitle: 'Old Black-and-Whites to the 90s',
-        accent: '#e2a856',
-        filmCode: '35mm KODAK 5222',
-        events: [
-            {
-                id: '001',
-                title: 'Antakshari Premiere League',
-                category: 'Music & Retro',
-                date: '27 JAN 2027',
-                time: '12:00 PM - 2:00 PM',
-                venue: 'Main Building Quadrangle',
-                teamSize: '6 Members',
-                participation: 'Dept Wise',
-                image: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=700&q=80',
-            },
-            {
-                id: '004',
-                title: 'Silent Era Mime Act',
-                category: 'Dramatics',
-                date: '27 JAN 2027',
-                time: '2:30 PM - 4:30 PM',
-                venue: 'Main Auditorium',
-                teamSize: '2 - 4 Members',
-                participation: 'Open to All',
-                image: 'https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&w=700&q=80',
-            },
-            {
-                id: '005',
-                title: 'Retro Bollywood Quiz',
-                category: 'Literary & Quiz',
-                date: '27 JAN 2027',
-                time: '3:00 PM - 5:00 PM',
-                venue: 'IT Seminar Hall',
-                teamSize: '2 Members',
-                participation: '1 Team / Class',
-                image: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=700&q=80',
-            },
-        ],
-    },
-    {
-        id: 'day2',
-        dayLabel: 'DAY 2 • JAN 28',
+        dayLabel: 'DAY 1 • JAN 29',
         title: 'HOCUS POCUS',
         subtitle: 'Fiction, Fantasy & Horror',
-        accent: '#9d7bff',
+        accent: '#f5b041',
         filmCode: '35mm EASTMAN 5247',
         events: [
             {
@@ -75,11 +32,11 @@ export const FALLBACK_CHAPTERS = [
         ],
     },
     {
-        id: 'day3',
-        dayLabel: 'DAY 3 • JAN 29',
+        id: 'day2',
+        dayLabel: 'DAY 2 • JAN 30',
         title: 'HOUSEFULL HUNGAMA',
         subtitle: 'Action, Romance & Contemporary Blockbusters',
-        accent: '#4cc9f0',
+        accent: '#f5b041',
         filmCode: '35mm FUJIFILM 8573',
         events: [
             {
@@ -107,8 +64,8 @@ export const FALLBACK_CHAPTERS = [
         ],
     },
     {
-        id: 'day4',
-        dayLabel: 'DAY 4 • JAN 30',
+        id: 'day3',
+        dayLabel: 'DAY 3 • JAN 31',
         title: 'THE ROYAL GUPSHAP',
         subtitle: 'Royal Cinema & Traditional Indian Grandeur',
         accent: '#f5b041',

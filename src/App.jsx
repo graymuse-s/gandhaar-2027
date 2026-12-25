@@ -1,68 +1,75 @@
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Layout from './components/Layout';
 import EventsPage from './pages/events/EventsPage';
+import EventDetailPage from './pages/events/EventDetailPage';
+import TheatreRevealPage from './pages/star-reveal/TheatreRevealPage';
+import { NAV_ITEMS } from './assets/data/navItems';
 
-function PlaceholderSection({ title, description }) {
-  return (
-    <div
-      style={{
-        background: 'rgba(20, 22, 28, 0.75)',
-        border: '1px solid rgba(255, 190, 85, 0.25)',
-        borderRadius: '12px',
-        padding: '36px',
-        maxWidth: '720px',
-      }}
-    >
-      <h2
-        style={{
-          fontFamily: 'var(--font-display)',
-          color: '#ffbe55',
-          marginBottom: '10px',
-        }}
-      >
-        {title}
-      </h2>
-      <p style={{ color: '#cbd5e1', lineHeight: 1.6 }}>{description}</p>
-    </div>
-  );
+const SECTIONS = Array.isArray(NAV_ITEMS) ? NAV_ITEMS : [];
+const DEFAULT_TAB = SECTIONS.find((item) => item.id === 'events')?.id || SECTIONS[0]?.id || 'events';
+
+function getEventIdFromHash() {
+  const match = window.location.hash.match(/^#\/event\/([^/?#]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('events');
+  const [activeTab, setActiveTab] = useState(DEFAULT_TAB);
   const [eventsLoading, setEventsLoading] = useState(false);
+  const [eventId, setEventId] = useState(() => getEventIdFromHash());
 
-  const handleSelectTab = (tabId) => {
-    if (tabId !== 'events') {
-      setEventsLoading(false);
-    }
-    setActiveTab(tabId);
+  useEffect(() => {
+    const onHashChange = () => setEventId(getEventIdFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const openEvent = (id) => {
+    const normalized = String(id);
+    window.location.hash = `#/event/${encodeURIComponent(normalized)}`;
+    setEventId(normalized);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
-  const renderPage = () => {
+  const closeEvent = () => {
+    if (window.location.hash.startsWith('#/event/')) {
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+    }
+    setEventId(null);
+  };
+
+  const handleSelectTab = (tabId) => {
+    if (!tabId) return;
+    if (tabId !== 'events') setEventsLoading(false);
+    closeEvent();
+    setActiveTab(tabId);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const renderActivePage = () => {
+    if (eventId) {
+      return <EventDetailPage eventId={eventId} onBack={closeEvent} />;
+    }
+
     switch (activeTab) {
       case 'events':
-        return <EventsPage onLoadingChange={setEventsLoading} />;
-      case 'home':
         return (
-          <PlaceholderSection
-            title="Welcome to Gandhaar 2027: The Cinema Chronicles"
-            description="Four days. Four cinematic worlds. Countless stories."
+          <EventsPage
+            onLoadingChange={setEventsLoading}
+            onOpenEvent={openEvent}
           />
         );
-      case 'themes':
+      case 'star-lineup':
+        return <TheatreRevealPage />;
+
+      default: {
+        const matched = SECTIONS.find((item) => item.id === activeTab);
         return (
-          <PlaceholderSection
-            title="The Four Chapters"
-            description="Day 1: Re:wind, Replay! • Day 2: Hocus Pocus • Day 3: Housefull Hungama • Day 4: The Royal Gupshap."
-          />
+          <div className="p-8">
+            <h2>{matched?.pageTitle || 'Gandhaar 2027'}</h2>
+          </div>
         );
-      default:
-        return (
-          <PlaceholderSection
-            title={activeTab.replace('-', ' ').toUpperCase()}
-            description="Aligned inside the shared projector stage layout."
-          />
-        );
+      }
     }
   };
 
@@ -70,9 +77,9 @@ export default function App() {
     <Layout
       activeTab={activeTab}
       onSelectTab={handleSelectTab}
-      isLoading={activeTab === 'events' && eventsLoading}
+      isLoading={!eventId && activeTab === 'events' && eventsLoading}
     >
-      {renderPage()}
+      <div className="stage-page-slot">{renderActivePage()}</div>
     </Layout>
   );
 }

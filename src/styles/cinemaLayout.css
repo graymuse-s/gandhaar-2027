@@ -1,0 +1,63 @@
+:root {
+    --sidebar-width: clamp(168px, 14.2vw, 214px);
+    --event-cols: 4;
+    --font-display: 'Bebas Neue', 'Cinzel', sans-serif;
+}
+
+/* Compact laptops (1280x720, 1366x768, or short viewports) */
+@media (max-width: 1380px),
+(max-height: 780px) {
+    :root {
+        --sidebar-width: clamp(156px, 13.4vw, 186px);
+        --event-cols: 4;
+    }
+}
+
+/* Tablets & mobile: drop the fixed vertical rig */
+@media (max-width: 900px) {
+    :root {
+        --sidebar-width: 0px;
+        --event-cols: 2;
+    }
+
+    .gandhaar-sidebar {
+        position: static !important;
+        width: 100% !important;
+        min-height: auto !important;
+        border-right: none !important;
+        border-bottom: 2px solid #2b2f38;
+        container-type: normal !important;
+    }
+
+    .gandhaar-switchboard {
+        aspect-ratio: auto !important;
+        max-height: none !important;
+        min-height: 300px !important;
+    }
+
+    .spotlight-resting,
+    .spotlight-spin-once,
+    .spotlight-spin-loop {
+        display: none !important;
+    }
+}
+
+@media (max-width: 560px) {
+    :root {
+        --event-cols: 1;
+    }
+}
+
+.gandhaar-sidebar {
+    container-type: inline-size;
+}
+
+.gandhaar-event-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--event-cols), minmax(0, 1fr));
+    gap: clamp(10px, 1.1vw, 16px);
+}
+
+.gandhaar-nav-label {
+    font-size: clamp(0.74rem, 5.8cqi, 1rem);
+}

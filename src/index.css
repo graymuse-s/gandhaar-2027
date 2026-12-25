@@ -149,6 +149,46 @@ body {
 }
 
 
+@keyframes sceneCutIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+
+.booth-rail-3d {
+  transform: perspective(1200px) rotateY(2deg);
+  transform-origin: left center;
+}
+
+.stage-panel-enter {
+  animation: stagePanelEnter 0.26s ease;
+}
+
+@keyframes stagePanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 860px) {
+  .booth-rail-3d {
+    transform: none;
+  }
+}
+
 
 @media (max-width: 900px) {
   :root {

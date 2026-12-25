@@ -1,43 +1,5 @@
-// Shared CSV parser
-function parseCsvLine(line) {
-    const result = [];
-    let current = '';
-    let inQuotes = false;
+import { csvToRows, resolveEventImage } from './googlesheets';
 
-    for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (ch === '"') {
-            inQuotes = !inQuotes;
-        } else if (ch === ',' && !inQuotes) {
-            result.push(current.trim());
-            current = '';
-        } else {
-            current += ch;
-        }
-    }
-    result.push(current.trim());
-    return result;
-}
-
-function csvToRows(csvText) {
-    const lines = csvText
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-
-    if (lines.length < 2) return [];
-    const headers = parseCsvLine(lines[0]);
-
-    return lines.slice(1).map((line) => {
-        const values = parseCsvLine(line);
-        return headers.reduce((obj, header, idx) => {
-            obj[header] = values[idx] ?? '';
-            return obj;
-        }, {});
-    });
-}
-
-// Normalizes "1" and "001" so IDs from EventsPage always match detail rows
 export function normalizeEventId(id) {
     const raw = String(id ?? '').trim();
     return /^\d+$/.test(raw) ? String(Number(raw)) : raw.toLowerCase();
@@ -48,61 +10,126 @@ export const stripLabel = (text = '') => {
     return str.includes(':') ? str.split(':').slice(1).join(':').trim() : str;
 };
 
+// Case-insensitive column reader so "Event Code", "eventCode", or "event_code" all work
+function pickField(row, ...keys) {
+    if (!row) return '';
+    const map = {};
+    Object.keys(row).forEach((k) => {
+        map[k.toLowerCase().replace(/[^a-z0-9]/g, '')] = row[k];
+    });
+    for (const key of keys) {
+        const val = map[key.toLowerCase().replace(/[^a-z0-9]/g, '')];
+        if (val !== undefined && String(val).trim() !== '') {
+            return String(val).trim();
+        }
+    }
+    return '';
+}
+
+// Parses both "1. Heading: subpoint | 2. Heading: subpoint" and multi-line "- bullet" formats
 export function parseRules(rulesText = '') {
-    const lines = String(rulesText)
+    const chunks = String(rulesText)
         .split(/\||\r?\n/)
         .map((l) => l.trim())
         .filter(Boolean);
 
     const sections = [];
-    let currentSection = { title: 'General Regulations', items: [] };
+    let current = null;
 
-    lines.forEach((line) => {
-        if (/^\d+\.\s+/.test(line) && !line.startsWith('-')) {
-            if (currentSection.items.length) sections.push(currentSection);
-            currentSection = {
-                title: line.replace(/^\d+\.\s+/, ''),
+    chunks.forEach((chunk) => {
+        // Matches "1. Registration: Final, no alterations."
+        const inlineMatch = chunk.match(/^\d+\.\s*([^:]+):\s*(.+)$/);
+        if (inlineMatch) {
+            if (current && current.items.length) sections.push(current);
+            const heading = inlineMatch[1].trim();
+            const body = inlineMatch[2].trim();
+            const items = body
+                .split(/\s*;\s*/)
+                .map((s) => s.trim())
+                .filter(Boolean);
+            sections.push({ title: heading, items });
+            current = null;
+            return;
+        }
+
+        // Matches standalone numbered heading "1. Registration & Eligibility"
+        if (/^\d+\.\s+/.test(chunk) && !chunk.startsWith('-')) {
+            if (current && current.items.length) sections.push(current);
+            current = {
+                title: chunk.replace(/^\d+\.\s+/, '').replace(/:$/, '').trim(),
                 items: [],
             };
-        } else {
-            currentSection.items.push(line.replace(/^[-•*]\s+/, ''));
+            return;
         }
+
+        // Bullet/sub-point line
+        const cleaned = chunk.replace(/^[-•*]\s+/, '').trim();
+        if (!cleaned) return;
+        if (!current) current = { title: 'General Guidelines', items: [] };
+        current.items.push(cleaned);
     });
 
-    if (currentSection.items.length) sections.push(currentSection);
+    if (current && current.items.length) sections.push(current);
     return sections;
 }
 
-const FALLBACK_DETAILS = {
-    '1': {
-        id: '001',
-        eventCode: 'ANTAKSHARI PREMIERE LEAGUE',
-        title: 'DEPARTMENT ANTAKSHARI',
-        tagline: 'LIGHTS. CAMERA. MUSIC!',
-        quote: '"Rules are good. Rules help control the fun" - Monica Geller.',
+function buildGenericFallback(ev = null, eventId = '') {
+    return {
+        id: String(ev?.id || eventId || 'TBA'),
+        eventCode: ev?.category || 'GANDHAAR FEATURED EVENT',
+        title: ev?.title || 'Event Title To Be Declared',
+        tagline: 'LIGHTS. CAMERA. ACTION!',
         description:
-            'Get ready to step into a world where melodies meet madness! Department Antakshari brings you a fun-filled musical showdown in a high-energy finale.',
-        venue: 'Main Building Quadrangle',
-        day: 'Sunday',
-        date: '15 February 2026',
-        time: '12:00 PM - 2:00 PM',
-        perClass: 'Dept Wise',
-        teams: '6 members',
-        coordinators:
-            'Jui Khambe - 8379008...\nSaniya Patel - 724908...\nSakshi Shinde - 9518...',
+            'Official event synopsis will be announced soon. Please check back closer to the screening date for full details.',
+        venue: ev?.venue || 'Venue To Be Declared',
+        day: ev?.day || 'Day TBA',
+        date: ev?.date || 'Date TBA',
+        time: ev?.time || 'Time TBA',
+        participation: ev?.participation || 'To Be Declared',
+        teamSize: ev?.teamSize || 'TBA',
+        coordinators: '',
+        rules: '1. Registration & Eligibility: Official guidelines to be declared soon. | 2. Decorum: Valid college ID is mandatory; judges’ decision will be final.',
+        registerLink: ev?.registerLink || '',
+        image: ev?.image || '',
+    };
+}
+
+function normalizeDetailRow(row, fallbackEvent = null) {
+    return {
+        id: pickField(row, 'ID', 'id') || fallbackEvent?.id || '',
+        eventCode: pickField(row, 'Event Code', 'eventCode', 'category') || fallbackEvent?.category || 'GANDHAAR 2027',
+        title: pickField(row, 'Title', 'title') || fallbackEvent?.title || 'Event Title To Be Declared',
+        tagline: pickField(row, 'Tagline', 'tagline') || 'LIGHTS. CAMERA. ACTION!',
+        description:
+            pickField(row, 'Description', 'description') ||
+            'Official event synopsis will be announced soon.',
+        venue: pickField(row, 'Venue', 'venue') || fallbackEvent?.venue || 'Venue To Be Declared',
+        day: pickField(row, 'Day', 'day') || fallbackEvent?.day || 'Day TBA',
+        date: pickField(row, 'Date', 'date') || fallbackEvent?.date || 'Date TBA',
+        time: pickField(row, 'Time', 'time') || fallbackEvent?.time || 'Time TBA',
+        participation:
+            pickField(row, 'Participation', 'participation', 'perClass') ||
+            fallbackEvent?.participation ||
+            'To Be Declared',
+        teamSize:
+            pickField(row, 'Team Size', 'teamSize', 'teams') ||
+            fallbackEvent?.teamSize ||
+            'TBA',
+        coordinators: pickField(row, 'Coordinators', 'coordinators') || '',
         rules:
-            '1. Registration & Eligibility | - Upon completion of registration, it is considered final and no alterations will be accommodated. | - Previously in Department Antakshari teams were formed department-wise. This year, the format has been revised. | 2. Team Formation (Important) | - Teams will NOT be formed department-wise. | - Team formation will be done ON THE SPOT by the event coordinators through a random draw system. | - Names of all registered participants will be included in the draw. | - Teams will be formed by randomly drawing names until each team has 6 members. | - Each team will consist of a mix of students and faculty.',
-        registerLink: '',
-    },
-};
+            pickField(row, 'Rules', 'rules') ||
+            '1. General Guidelines: Official regulations to be declared soon.',
+        registerLink: pickField(row, 'Register Link', 'registerLink', 'register_url') || '',
+        image: resolveEventImage(pickField(row, 'Image', 'image', 'hero_image'), fallbackEvent?.image || ''),
+    };
+}
 
 export async function fetchEventDetailById(eventId, basicEvent = null) {
     const key = normalizeEventId(eventId);
     const sheetUrl = import.meta.env.VITE_EVENT_DETAILS_SHEET_CSV_URL;
 
     if (!sheetUrl) {
-        if (FALLBACK_DETAILS[key]) return FALLBACK_DETAILS[key];
-        return buildFromBasicEvent(basicEvent);
+        return buildGenericFallback(basicEvent, eventId);
     }
 
     try {
@@ -111,34 +138,15 @@ export async function fetchEventDetailById(eventId, basicEvent = null) {
 
         const csvText = await res.text();
         const rows = csvToRows(csvText);
-        const match = rows.find((r) => normalizeEventId(r.id) === key);
+        const match = rows.find((r) => normalizeEventId(pickField(r, 'ID', 'id')) === key);
 
-        if (match) return match;
-        return FALLBACK_DETAILS[key] || buildFromBasicEvent(basicEvent);
+        if (!match) {
+            return buildGenericFallback(basicEvent, eventId);
+        }
+
+        return normalizeDetailRow(match, basicEvent);
     } catch (err) {
-        console.warn('Event details sheet fetch failed, using fallback:', err);
-        return FALLBACK_DETAILS[key] || buildFromBasicEvent(basicEvent);
+        console.warn('Event details sheet fetch failed, using generic fallback:', err);
+        return buildGenericFallback(basicEvent, eventId);
     }
-}
-
-function buildFromBasicEvent(ev) {
-    if (!ev) return null;
-    return {
-        id: ev.id,
-        eventCode: ev.category || 'FEATURED SCREENING',
-        title: ev.title || 'EVENT BROADCAST',
-        tagline: 'LIGHTS. CAMERA. ACTION!',
-        quote: '"Rules are good. Rules help control the fun" - Monica Geller.',
-        description: `Step into the spotlight for ${ev.title}. Check the schedule, team requirements, and program regulations below before securing your pass.`,
-        venue: ev.venue || 'Campus Venue',
-        day: ev.day || 'Festival Day',
-        date: ev.date || 'TBA',
-        time: ev.time || 'TBA',
-        perClass: ev.participation || 'Open to All',
-        teams: ev.teamSize || '1 Member',
-        coordinators: 'Event Committee • Details updating soon',
-        rules:
-            '1. General Regulations | - Participants must report at the venue 15 minutes prior to the scheduled time. | - Valid college ID card is mandatory for entry and participation.',
-        registerLink: ev.registerLink || '',
-    };
 }
