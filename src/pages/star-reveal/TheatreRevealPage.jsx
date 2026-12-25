@@ -1,500 +1,566 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bomb, RotateCcw, SkipForward, Sparkles } from "lucide-react";
+import { Flashlight, Hammer, Play, RotateCcw, SkipForward, Sparkles, TriangleAlert } from "lucide-react";
 import { useCinemaControls } from "../CinemaControlsContext";
-import HoardingScene3D from "./HoardingScene3D";
-import { PAINT_LAYERS } from "./paintLayers";
+import MalfunctionStage3D from "./MalfunctionStage3D";
 import "./TheatreRevealPage.css";
 
 const DEFAULT_REVEAL_SRC =
-    "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1200&auto=format&fit=crop";
+  "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1200&auto=format&fit=crop";
 
-const LAYER_SNAP_PCT = 76;
-
-const LAYER_QUIPS = [
-    "NICE SHADOWS, BOSS! NOW IT HAS DRAMA!",
-    "CRIMSON POP! PURE BOLLYWOOD!",
-    "SAFFRON MAGIC! IT'S TAKING SHAPE!",
-    "GOLD HIGHLIGHTS! WAIT… HOLD EVERYTHING!",
+const CHAOS_TOASTS = [
+  { id: "c1", text: "PROJECTOR HAS LEFT THE CHAT.", x: 8, y: 18, rot: -5, delay: 120 },
+  { id: "c2", text: "PLEASE DO NOT PANIC.", x: 58, y: 20, rot: 4, delay: 540 },
+  { id: "c3", text: "WHO IS RUNNING THIS CINEMA?", x: 14, y: 66, rot: 3, delay: 980 },
+  { id: "c4", text: "ERROR 404: POPCORN NOT FOUND.", x: 52, y: 64, rot: -4, delay: 1450 },
 ];
 
-/** Synthesized brush pops, splash bombs, clatter & celebratory reveal fanfare (Audio On only). */
-function createPainterAudio() {
-    let ctx = null;
-    let noiseBuffer = null;
+const WHACK_LINES = [
+  "BONK! …OH, IT ALMOST TURNED ON!",
+  "HARDER! TRY ONE MORE TIME, BOSS!",
+  "BOOM! STAR POWER RESTORED!",
+];
 
-    const ensureCtx = () => {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return null;
-        if (!ctx) {
-            ctx = new Ctx();
-            const len = Math.floor(ctx.sampleRate * 1.1);
-            noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
-            const d = noiseBuffer.getChannelData(0);
-            for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-        }
-        if (ctx.state === "suspended") ctx.resume().catch(() => {});
-        return ctx;
-    };
+/** Synthesized malfunction, electrical sparks, flashlight click, metallic whack & premiere fanfare (Audio On only). */
+function createMalfunctionAudio() {
+  let ctx = null;
+  let noiseBuffer = null;
 
-    const splashPop = (pitch = 0.5) => {
-        const c = ensureCtx();
-        if (!c) return;
-        const now = c.currentTime;
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(180 + pitch * 260, now);
-        osc.frequency.exponentialRampToValueAtTime(75, now + 0.09);
-        g.gain.setValueAtTime(0.065, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-        osc.connect(g);
-        g.connect(c.destination);
-        osc.start(now);
-        osc.stop(now + 0.12);
+  const ensureCtx = () => {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!ctx) {
+      ctx = new Ctx();
+      const len = Math.floor(ctx.sampleRate * 1.2);
+      noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    return ctx;
+  };
 
-        if (noiseBuffer) {
-            const s = c.createBufferSource();
-            s.buffer = noiseBuffer;
-            const bp = c.createBiquadFilter();
-            bp.type = "bandpass";
-            bp.frequency.setValueAtTime(1500 + pitch * 800, now);
-            const ng = c.createGain();
-            ng.gain.setValueAtTime(0.03, now);
-            ng.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-            s.connect(bp);
-            bp.connect(ng);
-            ng.connect(c.destination);
-            s.start(now, Math.random() * 0.4, 0.09);
-        }
-    };
+  const freezeBeep = () => {
+    const c = ensureCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(980, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.055, now + 0.02);
+    g.gain.setValueAtTime(0.055, now + 0.36);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + 0.5);
+  };
 
-    const layerDing = (layerIdx) => {
-        const c = ensureCtx();
-        if (!c) return;
-        const now = c.currentTime;
-        const notes = [329.63, 392.0, 493.88, 587.33];
-        const f = notes[layerIdx % notes.length];
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(f, now);
-        g.gain.setValueAtTime(0.09, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-        osc.connect(g);
-        g.connect(c.destination);
-        osc.start(now);
-        osc.stop(now + 0.45);
-    };
+  const chaosGlitch = () => {
+    const c = ensureCtx();
+    if (!c || !noiseBuffer) return;
+    const now = c.currentTime;
+    // Electrical crackle + descending comical pitch drop
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(75, now + 0.72);
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 1400;
+    g.gain.setValueAtTime(0.08, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + 0.78);
 
-    const oops = () => {
-        const c = ensureCtx();
-        if (!c) return;
-        const now = c.currentTime;
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = "square";
-        osc.frequency.setValueAtTime(220, now);
-        osc.frequency.exponentialRampToValueAtTime(98, now + 0.16);
-        g.gain.setValueAtTime(0.055, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-        osc.connect(g);
-        g.connect(c.destination);
-        osc.start(now);
-        osc.stop(now + 0.19);
-    };
+    const ns = c.createBufferSource();
+    ns.buffer = noiseBuffer;
+    const bp = c.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(2200, now);
+    bp.Q.value = 1.4;
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.075, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    ns.connect(bp);
+    bp.connect(ng);
+    ng.connect(c.destination);
+    ns.start(now, 0, 0.4);
+  };
 
-    const revealFanfare = () => {
-        const c = ensureCtx();
-        if (!c) return;
-        const now = c.currentTime;
-        [293.66, 369.99, 440.0, 587.33, 739.99].forEach((f, i) => {
-            const osc = c.createOscillator();
-            const g = c.createGain();
-            osc.type = "triangle";
-            const t = now + i * 0.06;
-            osc.frequency.setValueAtTime(f, t);
-            g.gain.setValueAtTime(0.001, t);
-            g.gain.linearRampToValueAtTime(0.085, t + 0.05);
-            g.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
-            osc.connect(g);
-            g.connect(c.destination);
-            osc.start(t);
-            osc.stop(t + 1.55);
-        });
-    };
+  const powerDown = () => {
+    const c = ensureCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.55);
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + 0.62);
+  };
 
-    const close = () => {
-        if (ctx) {
-            ctx.close().catch(() => {});
-            ctx = null;
-            noiseBuffer = null;
-        }
-    };
+  const clickSwitch = () => {
+    const c = ensureCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(1100, now);
+    osc.frequency.exponentialRampToValueAtTime(280, now + 0.045);
+    g.gain.setValueAtTime(0.08, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  };
 
-    return { splashPop, layerDing, oops, revealFanfare, close };
-}
+  const whackBonk = (step = 1) => {
+    const c = ensureCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(190 + step * 55, now);
+    osc.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+    g.gain.setValueAtTime(0.24, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + 0.2);
 
-/** Charming animated Bollywood hoarding painter SVG character. */
-function PainterCharacter({ mood, activeColor }) {
-    const isThumbsUp = mood === "proud";
-    const isAnnoyed = mood === "annoyed";
-    const isCheering = mood === "cheer" || mood === "frantic";
-    const isIdle = mood === "idle";
+    if (noiseBuffer) {
+      const ns = c.createBufferSource();
+      ns.buffer = noiseBuffer;
+      const hp = c.createBiquadFilter();
+      hp.type = "bandpass";
+      hp.frequency.value = 1800 + step * 500;
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(0.11, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      ns.connect(hp);
+      hp.connect(ng);
+      ng.connect(c.destination);
+      ns.start(now, 0.1, 0.16);
+    }
+  };
 
-    return (
-        <svg className={`hp3-painter mood-${mood}`} viewBox="0 0 110 150" aria-hidden="true">
-            <g transform="translate(18, 92)">
-                <rect x="0" y="6" width="18" height="20" rx="3" fill="#c9c2b2" stroke="#1b0c09" strokeWidth="2" />
-                <ellipse cx="9" cy="6" rx="9" ry="3.5" fill={activeColor} stroke="#1b0c09" strokeWidth="1.5" />
-            </g>
-            <rect x="37" y="108" width="14" height="30" rx="5" fill="#2c3e50" stroke="#180d0b" strokeWidth="2" />
-            <rect x="59" y="108" width="14" height="30" rx="5" fill="#2c3e50" stroke="#180d0b" strokeWidth="2" />
-            <ellipse cx="42" cy="140" rx="10" ry="5" fill="#5e3219" stroke="#180d0b" strokeWidth="1.8" />
-            <ellipse cx="68" cy="140" rx="10" ry="5" fill="#5e3219" stroke="#180d0b" strokeWidth="1.8" />
-            <rect x="32" y="62" width="46" height="50" rx="12" fill="#f6e7c1" stroke="#180d0b" strokeWidth="2.2" />
-            <path d="M36 74 L74 74 L76 112 L34 112 Z" fill="#138a82" stroke="#180d0b" strokeWidth="2" />
-            <rect x="39" y="63" width="7" height="14" fill="#138a82" stroke="#180d0b" strokeWidth="1.5" />
-            <rect x="64" y="63" width="7" height="14" fill="#138a82" stroke="#180d0b" strokeWidth="1.5" />
-            <circle cx="42.5" cy="76" r="2.3" fill="#f2b01e" />
-            <circle cx="67.5" cy="76" r="2.3" fill="#f2b01e" />
-            <rect x="46" y="88" width="18" height="14" rx="3" fill="#0d6962" stroke="#180d0b" strokeWidth="1.5" />
+  const revealFanfare = () => {
+    const c = ensureCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    // Flash whoosh
+    if (noiseBuffer) {
+      const ns = c.createBufferSource();
+      ns.buffer = noiseBuffer;
+      const lp = c.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(420, now);
+      lp.frequency.exponentialRampToValueAtTime(3400, now + 0.35);
+      lp.frequency.exponentialRampToValueAtTime(600, now + 1.0);
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(0.001, now);
+      ng.gain.linearRampToValueAtTime(0.13, now + 0.2);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+      ns.connect(lp);
+      lp.connect(ng);
+      ng.connect(c.destination);
+      ns.start(now, 0, 1.1);
+    }
+    // Warm cinematic brass-like chord swell
+    [261.63, 329.63, 392.0, 523.25, 659.25].forEach((freq, i) => {
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = "triangle";
+      const t = now + 0.14 + i * 0.055;
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.085, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.85);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(t);
+      osc.stop(t + 1.9);
+    });
+  };
 
-            <g className={`hp3-head${isIdle ? " is-curious" : ""}`}>
-                <rect x="48" y="54" width="14" height="10" rx="4" fill="#d99666" stroke="#180d0b" strokeWidth="1.8" />
-                <circle cx="32" cy="39" r="5" fill="#d99666" stroke="#180d0b" strokeWidth="1.8" />
-                <circle cx="78" cy="39" r="5" fill="#d99666" stroke="#180d0b" strokeWidth="1.8" />
-                <circle cx="55" cy="38" r="22" fill="#e5a474" stroke="#180d0b" strokeWidth="2.2" />
-                <ellipse cx="42" cy="43" rx="3.8" ry="2.2" fill={activeColor} opacity="0.85" />
-                <path d="M31 28 L55 8 L79 28 L75 33 L35 33 Z" fill="#f3e6c8" stroke="#180d0b" strokeWidth="2.2" strokeLinejoin="round" />
-                <rect x="33" y="29" width="44" height="5" rx="2" fill="#e6d3a7" stroke="#180d0b" strokeWidth="1.6" />
-                <path d={isAnnoyed ? "M42 30 L50 34" : "M42 33 Q46 29 50 32"} stroke="#1f110c" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-                <path d={isAnnoyed ? "M68 30 L60 34" : "M60 32 Q64 29 68 33"} stroke="#1f110c" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-                <circle cx="46" cy="38" r="2.7" fill="#1b0e0b" />
-                <circle cx="64" cy="38" r="2.7" fill="#1b0e0b" />
-                <path d="M55 46 C49 43, 41 44, 38 49 C44 48, 49 49, 55 47 C61 49, 66 48, 72 49 C69 44, 61 43, 55 46 Z" fill="#1f110c" />
-                {isAnnoyed ? (
-                    <path d="M49 54 Q55 49 61 54" stroke="#6b1d14" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-                ) : isCheering || isThumbsUp ? (
-                    <path d="M47 50 Q55 59 63 50 Z" fill="#fff6e0" stroke="#180d0b" strokeWidth="1.6" />
-                ) : (
-                    <path d="M50 52 Q55 55 60 52" stroke="#6b1d14" strokeWidth="2" fill="none" strokeLinecap="round" />
-                )}
-            </g>
+  const close = () => {
+    if (ctx) {
+      ctx.close().catch(() => {});
+      ctx = null;
+      noiseBuffer = null;
+    }
+  };
 
-            <g>
-                <path
-                    d={
-                        isThumbsUp
-                            ? "M34 74 C20 68, 16 54, 22 44"
-                            : isAnnoyed
-                              ? "M34 74 C16 66, 12 46, 20 34"
-                              : "M34 74 C22 82, 20 96, 26 102"
-                    }
-                    stroke="#f6e7c1"
-                    strokeWidth="11"
-                    strokeLinecap="round"
-                    fill="none"
-                />
-                <path
-                    d={
-                        isThumbsUp
-                            ? "M34 74 C20 68, 16 54, 22 44"
-                            : isAnnoyed
-                              ? "M34 74 C16 66, 12 46, 20 34"
-                              : "M34 74 C22 82, 20 96, 26 102"
-                    }
-                    stroke="#180d0b"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    fill="none"
-                />
-                {isThumbsUp ? (
-                    <g transform="translate(21, 41)">
-                        <circle r="7" fill="#e5a474" stroke="#180d0b" strokeWidth="1.8" />
-                        <rect x="-3" y="-15" width="6" height="11" rx="3" fill="#e5a474" stroke="#180d0b" strokeWidth="1.8" />
-                    </g>
-                ) : (
-                    <circle cx={isAnnoyed ? 20 : 26} cy={isAnnoyed ? 34 : 102} r="6.2" fill="#e5a474" stroke="#180d0b" strokeWidth="1.8" />
-                )}
-            </g>
-
-            <g className={`hp3-arm-right${isIdle ? " is-scratching" : ""}${isCheering ? " is-painting" : ""}`}>
-                <path d="M76 74 C92 68, 96 52, 88 38" stroke="#f6e7c1" strokeWidth="11" strokeLinecap="round" fill="none" />
-                <path d="M76 74 C92 68, 96 52, 88 38" stroke="#180d0b" strokeWidth="2" strokeLinecap="round" fill="none" />
-                <circle cx="88" cy="38" r="6" fill="#e5a474" stroke="#180d0b" strokeWidth="1.8" />
-                <g transform="translate(88, 36) rotate(22)">
-                    <rect x="-3" y="-26" width="6" height="28" rx="3" fill="#9c5a2a" stroke="#180d0b" strokeWidth="1.6" />
-                    <rect x="-6.5" y="-32" width="13" height="7" rx="1.5" fill="#d9d2c5" stroke="#180d0b" strokeWidth="1.5" />
-                    <path d="M-8 -32 L8 -32 L10 -46 Q0 -50 -10 -46 Z" fill={activeColor} stroke="#180d0b" strokeWidth="1.6" />
-                </g>
-            </g>
-        </svg>
-    );
+  return { freezeBeep, chaosGlitch, powerDown, clickSwitch, whackBonk, revealFanfare, close };
 }
 
 export default function TheatreRevealPage({
-    revealSrc = DEFAULT_REVEAL_SRC,
-    starName = "THE STAR REVEAL",
-    starRole = "Gandhaar 2027 · Special Screening",
+  revealSrc = DEFAULT_REVEAL_SRC,
+  starName = "THE STAR REVEAL",
+  starRole = "Gandhaar 2027 · Special Screening",
 }) {
-    const { isAudioMuted } = useCinemaControls();
-    const audioMutedRef = useRef(isAudioMuted);
-    useEffect(() => {
-        audioMutedRef.current = isAudioMuted;
-    }, [isAudioMuted]);
+  const { isAudioMuted } = useCinemaControls();
+  const audioMutedRef = useRef(isAudioMuted);
+  useEffect(() => {
+    audioMutedRef.current = isAudioMuted;
+  }, [isAudioMuted]);
 
-    const audioRef = useRef(null);
-    useEffect(() => {
-        audioRef.current = createPainterAudio();
-        return () => {
-            audioRef.current?.close();
-            audioRef.current = null;
-        };
-    }, []);
+  const audioRef = useRef(null);
+  useEffect(() => {
+    audioRef.current = createMalfunctionAudio();
+    return () => {
+      audioRef.current?.close();
+      audioRef.current = null;
+    };
+  }, []);
 
-    // painting | frantic | revealed
-    const [phase, setPhase] = useState("painting");
-    const [activeLayer, setActiveLayer] = useState(0);
-    const [layerPcts, setLayerPcts] = useState([0, 0, 0, 0]);
-    const [mood, setMood] = useState("idle");
-    const [bubble, setBubble] = useState("PAINT ALL 4 COLOURS ON THE 3D HOARDING!");
+  // ready | frozen | chaos | dark | repair | flash | reveal
+  const [phase, setPhase] = useState("ready");
+  const [stillThere, setStillThere] = useState(false);
+  const [visibleToasts, setVisibleToasts] = useState([]);
+  const [swattedToasts, setSwattedToasts] = useState({});
+  const [whackCount, setWhackCount] = useState(0);
+  const [whackPulse, setWhackPulse] = useState(0);
+  const [whackLine, setWhackLine] = useState("FOUND SOMEONE! HELP FIX THE PROJECTOR!");
+  const [webglFailed, setWebglFailed] = useState(false);
 
-    const controllerRef = useRef(null);
-    const phaseRef = useRef(phase);
-    useEffect(() => {
-        phaseRef.current = phase;
-    }, [phase]);
-    const completedSetRef = useRef(new Set());
-    const lastSoundRef = useRef(0);
-    const timersRef = useRef([]);
+  const timersRef = useRef([]);
+  const phaseRef = useRef(phase);
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
-    const clearTimers = useCallback(() => {
-        timersRef.current.forEach((id) => window.clearTimeout(id));
-        timersRef.current = [];
-    }, []);
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  }, []);
 
-    const schedule = useCallback((fn, ms) => {
-        const id = window.setTimeout(fn, ms);
-        timersRef.current.push(id);
-        return id;
-    }, []);
+  const schedule = useCallback((fn, ms) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
 
-    useEffect(() => () => clearTimers(), [clearTimers]);
+  // Safely wobble website navigation & banner only during chaos, always restoring cleanly!
+  useEffect(() => {
+    const active = phase === "chaos";
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (active && !reduced) {
+      document.body.classList.add("gt-cinema-malfunction");
+    } else {
+      document.body.classList.remove("gt-cinema-malfunction");
+    }
+    return () => {
+      document.body.classList.remove("gt-cinema-malfunction");
+    };
+  }, [phase]);
 
-    const say = useCallback(
-        (text, nextMood, revertMs = 1700) => {
-            setBubble(text);
-            setMood(nextMood);
-            if (revertMs > 0) {
-                schedule(() => {
-                    if (phaseRef.current === "painting") setMood("idle");
-                }, revertMs);
-            }
-        },
-        [schedule]
-    );
+  useEffect(() => () => clearTimers(), [clearTimers]);
 
-    const triggerFinale = useCallback(() => {
-        if (phaseRef.current !== "painting") return;
-        setPhase("frantic");
-        setMood("frantic");
-        setBubble("WAIT! FLIPPING THE HOARDING!");
-        controllerRef.current?.burstAllColors();
-        if (!audioMutedRef.current) audioRef.current?.revealFanfare();
+  const enterDarkBooth = useCallback(() => {
+    clearTimers();
+    setVisibleToasts([]);
+    setPhase("dark");
+    if (!audioMutedRef.current) audioRef.current?.powerDown();
+  }, [clearTimers]);
 
+  const triggerChaos = useCallback(() => {
+    clearTimers();
+    setPhase("chaos");
+    setVisibleToasts([]);
+    setSwattedToasts({});
+    if (!audioMutedRef.current) audioRef.current?.chaosGlitch();
+
+    CHAOS_TOASTS.forEach((toast) => {
+      schedule(() => {
+        setVisibleToasts((prev) => (prev.some((t) => t.id === toast.id) ? prev : [...prev, toast]));
+      }, toast.delay);
+    });
+
+    // Keep malfunction tight & punchy (~3.1s), then drop lights for interactive flashlight search!
+    schedule(() => {
+      enterDarkBooth();
+    }, 3150);
+  }, [clearTimers, enterDarkBooth, schedule]);
+
+  const handleStartReveal = useCallback(() => {
+    clearTimers();
+    setStillThere(false);
+    setVisibleToasts([]);
+    setSwattedToasts({});
+    setWhackCount(0);
+    setWhackLine("FOUND SOMEONE! HELP FIX THE PROJECTOR!");
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      setPhase("reveal");
+      return;
+    }
+
+    setPhase("frozen");
+    if (!audioMutedRef.current) audioRef.current?.freezeBeep();
+
+    // Deadpan fake-out stays short (~2.6s) so nobody thinks the site actually broke!
+    schedule(() => {
+      setStillThere(true);
+    }, 1350);
+
+    schedule(() => {
+      triggerChaos();
+    }, 2650);
+  }, [clearTimers, schedule, triggerChaos]);
+
+  const handleFindSilhouette = useCallback(() => {
+    if (phaseRef.current !== "dark") return;
+    clearTimers();
+    if (!audioMutedRef.current) audioRef.current?.clickSwitch();
+    setWhackLine("WHO IS THAT?! HIT THE PROJECTOR TO FIX IT!");
+    setPhase("repair");
+  }, [clearTimers]);
+
+  const handleWhackProjector = useCallback(() => {
+    if (phaseRef.current !== "repair") return;
+    setWhackCount((prev) => {
+      const next = Math.min(3, prev + 1);
+      setWhackPulse((p) => p + 1);
+      setWhackLine(WHACK_LINES[next - 1] || WHACK_LINES[0]);
+
+      if (!audioMutedRef.current) audioRef.current?.whackBonk(next);
+
+      if (next >= 3) {
+        clearTimers();
         schedule(() => {
-            setPhase("revealed");
-            setMood("proud");
-            setBubble("BLOCKBUSTER! MY BEST WORK!");
-        }, 1250);
-    }, [schedule]);
+          setPhase("flash");
+          if (!audioMutedRef.current) audioRef.current?.revealFanfare();
+        }, 320);
+        schedule(() => {
+          setPhase("reveal");
+        }, 900);
+      }
+      return next;
+    });
+  }, [clearTimers, schedule]);
 
-    const handleStrokeProgress = useCallback(
-        (pcts) => {
-            setLayerPcts(pcts);
-            if (phaseRef.current !== "painting") return;
+  const handleSwatToast = (id) => {
+    setSwattedToasts((prev) => ({ ...prev, [id]: true }));
+    if (!audioMutedRef.current) audioRef.current?.clickSwitch();
+  };
 
-            const now = performance.now();
-            if (!audioMutedRef.current && now - lastSoundRef.current > 110) {
-                lastSoundRef.current = now;
-                audioRef.current?.splashPop(activeLayer / 3);
-            }
+  const handleSkip = useCallback(() => {
+    clearTimers();
+    setVisibleToasts([]);
+    setWhackCount(3);
+    setPhase("reveal");
+  }, [clearTimers]);
 
-            // Auto-snap any layer that crosses the threshold -> juicy burst + next colour!
-            pcts.forEach((pct, idx) => {
-                if (pct >= LAYER_SNAP_PCT && !completedSetRef.current.has(idx)) {
-                    completedSetRef.current.add(idx);
-                    if (pct < 100) {
-                        controllerRef.current?.splashLayer(idx);
-                    }
-                    if (!audioMutedRef.current) audioRef.current?.layerDing(idx);
-                    say(LAYER_QUIPS[idx], "cheer", 1800);
+  const handleReplay = useCallback(() => {
+    clearTimers();
+    setStillThere(false);
+    setVisibleToasts([]);
+    setSwattedToasts({});
+    setWhackCount(0);
+    setWhackPulse(0);
+    setPhase("ready");
+  }, [clearTimers]);
 
-                    const nextUnfinished = [0, 1, 2, 3].find((i) => !completedSetRef.current.has(i));
-                    if (nextUnfinished !== undefined) {
-                        setActiveLayer(nextUnfinished);
-                    } else {
-                        triggerFinale();
-                    }
-                }
-            });
-        },
-        [activeLayer, say, triggerFinale]
-    );
+  const handleFallback = useCallback(() => {
+    setWebglFailed(true);
+  }, []);
 
-    const handleOutsideSplash = useCallback(() => {
-        if (!audioMutedRef.current) audioRef.current?.oops();
-        say("NOT THERE, BOSS! ON THE BOARD!", "annoyed", 1500);
-    }, [say]);
+  return (
+    <div className={`theatre-reveal-page td-stage phase-${phase}`}>
+      {/* Live 3D Three.js Projection Booth & Cinema Stage */}
+      {!webglFailed ? (
+        <MalfunctionStage3D
+          phase={phase === "flash" ? "reveal" : phase}
+          whackCount={whackCount}
+          whackPulse={whackPulse}
+          revealSrc={revealSrc}
+          starName={starName}
+          onFindSilhouette={handleFindSilhouette}
+          onWhackProjector={handleWhackProjector}
+          onFallback={handleFallback}
+        />
+      ) : (
+        <div className="td-webgl-fallback" aria-hidden="true" />
+      )}
 
-    const handleSplatBomb = () => {
-        if (phase !== "painting") return;
-        if (!audioMutedRef.current) audioRef.current?.splashPop(0.8);
-        controllerRef.current?.splatBomb(activeLayer);
-        say("KABOOM! ARTISTIC FREEDOM!", "cheer", 1300);
-    };
+      {/* Atmospheric vignette + CRT scanlines during malfunction phases */}
+      {(phase === "frozen" || phase === "chaos") && (
+        <div className="td-scanlines" aria-hidden="true" />
+      )}
 
-    const handleSplashActiveLayer = () => {
-        if (phase !== "painting") return;
-        controllerRef.current?.splashLayer(activeLayer);
-    };
+      {/* Blinding theatrical projector flash transition! */}
+      {phase === "flash" && <div className="td-flash-burst" aria-hidden="true" />}
 
-    const handleSkip = useCallback(() => {
-        clearTimers();
-        completedSetRef.current = new Set([0, 1, 2, 3]);
-        controllerRef.current?.revealNow();
-        setLayerPcts([100, 100, 100, 100]);
-        setPhase("revealed");
-        setMood("proud");
-        setBubble("BLOCKBUSTER! MY BEST WORK!");
-    }, [clearTimers]);
+      {/* Top-right Skip / Replay */}
+      <div className="td-top-controls">
+        {phase === "ready" ? null : phase !== "reveal" ? (
+          <button type="button" className="td-chip-btn" onClick={handleSkip}>
+            <SkipForward size={14} aria-hidden="true" />
+            Skip Intro
+          </button>
+        ) : (
+          <button type="button" className="td-chip-btn td-chip-gold" onClick={handleReplay}>
+            <RotateCcw size={14} aria-hidden="true" />
+            Replay
+          </button>
+        )}
+      </div>
 
-    const handleReplay = useCallback(() => {
-        clearTimers();
-        completedSetRef.current = new Set();
-        setPhase("painting");
-        setActiveLayer(0);
-        setLayerPcts([0, 0, 0, 0]);
-        setMood("idle");
-        setBubble("PAINT ALL 4 COLOURS ON THE 3D HOARDING!");
-        controllerRef.current?.reset();
-    }, [clearTimers]);
-
-    const totalPct = Math.round(layerPcts.reduce((a, b) => a + b, 0) / 4);
-    const activeObj = PAINT_LAYERS[activeLayer];
-
-    return (
-        <div className={`theatre-reveal-page hp3-stage phase-${phase}`}>
-            {/* Full-bleed 3D Three.js Indian Cinema Street & Hoarding Diorama */}
-            <HoardingScene3D
-                revealSrc={revealSrc}
-                activeLayer={activeLayer}
-                phaseRef={phaseRef}
-                controllerRef={controllerRef}
-                onStrokeProgress={handleStrokeProgress}
-                onOutsideSplash={handleOutsideSplash}
-            />
-
-            {/* Top-right Skip Intro / Replay */}
-            <div className="hp3-top-controls">
-                {phase !== "revealed" ? (
-                    <button type="button" className="hp3-chip-btn" onClick={handleSkip}>
-                        <SkipForward size={14} aria-hidden="true" />
-                        Skip Intro
-                    </button>
-                ) : (
-                    <button type="button" className="hp3-chip-btn hp3-chip-gold" onClick={handleReplay}>
-                        <RotateCcw size={14} aria-hidden="true" />
-                        Replay
-                    </button>
-                )}
-            </div>
-
-            {/* Scene Headline */}
-            <header className="hp3-header">
-                <span className="hp3-eyebrow">
-                    {phase === "revealed"
-                        ? "★ GANDHAAR TALKIES PRESENTS ★"
-                        : `3D HOARDING STUDIO · ${totalPct}% PAINTED`}
-                </span>
-                <h3 className="hp3-headline">
-                    {phase === "revealed"
-                        ? starName
-                        : phase === "frantic"
-                          ? "FLIPPING THE BILLBOARD!"
-                          : `LAYER ${activeLayer + 1}: PAINT THE ${activeObj.label.toUpperCase()}!`}
-                </h3>
-                {phase === "revealed" && starRole && (
-                    <p className="hp3-subrole">{starRole}</p>
-                )}
-            </header>
-
-            {/* Charming Animated Painter perched beside the 3D scaffolding */}
-            <div className={`hp3-painter-dock${phase === "frantic" ? " is-jumping" : ""}`}>
-                <div className="hp3-bubble" role="status">{bubble}</div>
-                <PainterCharacter mood={mood} activeColor={activeObj.hex} />
-            </div>
-
-            {/* Bottom 4-Colour Layer Palette + Crazy Splat Controls */}
-            {phase !== "revealed" ? (
-                <div className="hp3-toolbar">
-                    <div className="hp3-buckets" role="group" aria-label="Choose poster colour layer">
-                        {PAINT_LAYERS.map((layer) => {
-                            const selected = layer.id === activeLayer;
-                            const pct = layerPcts[layer.id];
-                            const done = pct >= 100;
-                            return (
-                                <button
-                                    key={layer.id}
-                                    type="button"
-                                    className={`hp3-bucket${selected ? " is-selected" : ""}${done ? " is-done" : ""}`}
-                                    aria-pressed={selected}
-                                    onClick={() => {
-                                        setActiveLayer(layer.id);
-                                        say(`${layer.id + 1}. ${layer.label.toUpperCase()}!`, "cheer", 1000);
-                                    }}
-                                >
-                                    <span className="hp3-swatch" style={{ background: layer.hex }}>
-                                        {layer.id + 1}
-                                    </span>
-                                    <span className="hp3-bucket-meta">
-                                        <b>{layer.label}</b>
-                                        <small>{done ? "DONE ✓" : `${pct}%`}</small>
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
-
-                    <div className="hp3-actions">
-                        <button
-                            type="button"
-                            className="hp3-act-btn hp3-act-ghost"
-                            disabled={phase !== "painting"}
-                            onClick={handleSplatBomb}
-                        >
-                            <Bomb size={15} aria-hidden="true" />
-                            Splat Bomb
-                        </button>
-                        <button
-                            type="button"
-                            className="hp3-act-btn hp3-act-gold"
-                            disabled={phase !== "painting"}
-                            onClick={handleSplashActiveLayer}
-                        >
-                            <Sparkles size={15} aria-hidden="true" />
-                            Fill Layer
-                        </button>
-                    </div>
-                </div>
-            ) : (
-                <div className="hp3-toolbar hp3-toolbar-done">
-                    <button type="button" className="hp3-act-btn hp3-act-gold" onClick={handleReplay}>
-                        <RotateCcw size={15} aria-hidden="true" />
-                        Paint It Again
-                    </button>
-                </div>
-            )}
+      {/* ---------- PHASE 0: READY / EXISTING REVEAL TRIGGER ---------- */}
+      {phase === "ready" && (
+        <div className="td-center-overlay td-ready-overlay">
+          <span className="td-kicker">GANDHAAR TALKIES • SPECIAL SCREENING</span>
+          <h3 className="td-hero-title">THE FEATURE STAR REVEAL</h3>
+          <p className="td-hero-sub">
+            Seats taken. Projector warmed up. Ready when you are.
+          </p>
+          <button type="button" className="td-primary-btn" onClick={handleStartReveal}>
+            <Play size={18} aria-hidden="true" />
+            REVEAL THE STAR
+          </button>
         </div>
-    );
+      )}
+
+      {/* ---------- SCENE 1: FAKE TECHNICAL DIFFICULTIES ---------- */}
+      {phase === "frozen" && (
+        <div className="td-tech-card" role="status" aria-live="polite">
+          <div className="td-tech-bars" aria-hidden="true">
+            <span /><span /><span /><span /><span /><span /><span />
+          </div>
+          <p className="td-tech-code">ERR_PROJ_01927 // REEL STALLED</p>
+          <h3 className="td-tech-title">
+            {stillThere ? "STILL THERE? GOOD." : "TECHNICAL DIFFICULTIES"}
+          </h3>
+          <p className="td-tech-sub">
+            {stillThere
+              ? "Brace yourself… something just snapped in the booth."
+              : "PLEASE WAIT WHILE WE FIX THE PROJECTOR."}
+          </p>
+          <div className="td-tech-loader" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <span>BUFFERING 99%</span>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- SCENE 2: CHAOS & FALLING ERROR POPUPS ---------- */}
+      {phase === "chaos" && (
+        <div className="td-chaos-layer">
+          {visibleToasts.map((toast) => (
+            <button
+              key={toast.id}
+              type="button"
+              className={`td-glitch-toast${swattedToasts[toast.id] ? " is-swatted" : ""}`}
+              style={{
+                left: `${toast.x}%`,
+                top: `${toast.y}%`,
+                "--toast-rot": `${toast.rot}deg`,
+              }}
+              onClick={() => handleSwatToast(toast.id)}
+              title="Click to swat!"
+            >
+              <TriangleAlert size={14} aria-hidden="true" />
+              <span>{toast.text}</span>
+            </button>
+          ))}
+
+          <div className="td-bottom-hud">
+            <button type="button" className="td-panic-btn" onClick={enterDarkBooth}>
+              <Flashlight size={16} aria-hidden="true" />
+              LIGHTS OUT — CHECK THE BOOTH!
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- SCENE 3A: INTERACTIVE DARK FLASHLIGHT SEARCH ---------- */}
+      {phase === "dark" && (
+        <div className="td-bottom-hud">
+          <div className="td-hud-pill" role="status">
+            <Flashlight size={16} aria-hidden="true" />
+            <span>MOVE YOUR LIGHT TO FIND WHO&apos;S FIXING THE PROJECTOR!</span>
+          </div>
+          <button type="button" className="td-action-btn" onClick={handleFindSilhouette}>
+            Shine Spotlight on Booth
+          </button>
+        </div>
+      )}
+
+      {/* ---------- SCENE 3B: INTERACTIVE 3-WHACK PROJECTOR FIX ---------- */}
+      {phase === "repair" && (
+        <div className="td-bottom-hud">
+          <div className="td-hud-pill td-hud-amber" role="status" aria-live="polite">
+            <Sparkles size={15} aria-hidden="true" />
+            <span>{whackLine}</span>
+          </div>
+          <div className="td-whack-row">
+            <button type="button" className="td-whack-btn" onClick={handleWhackProjector}>
+              <Hammer size={18} aria-hidden="true" />
+              SMACK PROJECTOR! ({whackCount}/3)
+            </button>
+            <div className="td-whack-dots" aria-hidden="true">
+              {[1, 2, 3].map((n) => (
+                <span key={n} className={whackCount >= n ? "is-lit" : ""} />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- SCENE 4: GRAND STAR REVEAL ---------- */}
+      {phase === "reveal" && (
+        <div className="td-reveal-wrap">
+          <div className="td-reveal-card">
+            <div className="td-reveal-kicker-row">
+              <span className="td-status-pill">● SIGNAL RESTORED</span>
+              <span className="td-brand-tag">GANDHAAR TALKIES</span>
+            </div>
+
+            <div className="td-reveal-body">
+              <div className="td-reveal-photo-frame">
+                <img src={revealSrc} alt={starName} className="td-reveal-photo" />
+                <div className="td-marquee-rim" aria-hidden="true" />
+              </div>
+
+              <div className="td-reveal-copy">
+                <p className="td-punchline">
+                  TECHNICAL DIFFICULTIES RESOLVED. STAR POWER RESTORED.
+                </p>
+                <h3 className="td-star-name">{starName}</h3>
+                {starRole && <p className="td-star-role">{starRole}</p>}
+                <p className="td-funny-tag">
+                  &ldquo;Who needs a projector when we have this star?&rdquo;
+                </p>
+                <div className="td-reveal-actions">
+                  <button type="button" className="td-action-btn" onClick={handleReplay}>
+                    <RotateCcw size={15} aria-hidden="true" />
+                    Replay Meltdown
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
