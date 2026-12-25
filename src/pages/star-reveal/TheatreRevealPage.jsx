@@ -1,34 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Flame, Play, RotateCcw, SkipForward, X } from "lucide-react";
+import { Bomb, RotateCcw, SkipForward, Sparkles } from "lucide-react";
 import { useCinemaControls } from "../CinemaControlsContext";
-import ProjectorScene3D from "./ProjectorScene3D";
+import HoardingScene3D from "./HoardingScene3D";
+import { PAINT_LAYERS } from "./paintLayers";
 import "./TheatreRevealPage.css";
 
 const DEFAULT_REVEAL_SRC =
     "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1200&auto=format&fit=crop";
 
-// ~3.0 full turns on the crank unleashes the overheat sequence.
-const CRANK_TARGET_RAD = Math.PI * 2 * 3.0;
-const BUTTON_CRANK_BOOST = 0.058;
+const LAYER_SNAP_PCT = 76;
 
-const STATUS_MESSAGES = [
-    { until: 0.25, text: "GETTING THE REELS READY..." },
-    { until: 0.55, text: "STAR POWER LOADING..." },
-    { until: 0.82, text: "ALMOST THERE..." },
-    { until: 1.01, text: "PLEASE DO NOT STOP NOW!" },
+const LAYER_QUIPS = [
+    "NICE SHADOWS, BOSS! NOW IT HAS DRAMA!",
+    "CRIMSON POP! PURE BOLLYWOOD!",
+    "SAFFRON MAGIC! IT'S TAKING SHAPE!",
+    "GOLD HIGHLIGHTS! WAIT… HOLD EVERYTHING!",
 ];
 
-function getStatusMessage(progress, phase) {
-    if (phase === "overheating") return "OVERHEATING! TOO MUCH STAR POWER!";
-    if (phase === "jammed") return "FILM JAMMED! IGNITING...";
-    if (phase === "waiting") return "CRANK TO REVEAL";
-    const found = STATUS_MESSAGES.find((m) => progress < m.until);
-    return found ? found.text : STATUS_MESSAGES[STATUS_MESSAGES.length - 1].text;
-}
-
-/** Synthesized Web Audio booth effects — strictly respects global Audio On/Off. */
-function createProjectorAudio() {
+/** Synthesized brush pops, splash bombs, clatter & celebratory reveal fanfare (Audio On only). */
+function createPainterAudio() {
     let ctx = null;
     let noiseBuffer = null;
 
@@ -37,159 +27,99 @@ function createProjectorAudio() {
         if (!Ctx) return null;
         if (!ctx) {
             ctx = new Ctx();
-            const len = Math.floor(ctx.sampleRate * 1.2);
+            const len = Math.floor(ctx.sampleRate * 1.1);
             noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
-            const data = noiseBuffer.getChannelData(0);
-            for (let i = 0; i < len; i++) {
-                data[i] = Math.random() * 2 - 1;
-            }
+            const d = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
         }
-        if (ctx.state === "suspended") {
-            ctx.resume().catch(() => {});
-        }
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
         return ctx;
     };
 
-    const tick = (intensity = 0.5) => {
+    const splashPop = (pitch = 0.5) => {
         const c = ensureCtx();
         if (!c) return;
         const now = c.currentTime;
         const osc = c.createOscillator();
         const g = c.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(160 + intensity * 190, now);
-        osc.frequency.exponentialRampToValueAtTime(58, now + 0.032);
-        g.gain.setValueAtTime(0.055 + intensity * 0.045, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(180 + pitch * 260, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.09);
+        g.gain.setValueAtTime(0.065, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
         osc.connect(g);
         g.connect(c.destination);
         osc.start(now);
-        osc.stop(now + 0.04);
+        osc.stop(now + 0.12);
 
         if (noiseBuffer) {
-            const src = c.createBufferSource();
-            src.buffer = noiseBuffer;
+            const s = c.createBufferSource();
+            s.buffer = noiseBuffer;
             const bp = c.createBiquadFilter();
             bp.type = "bandpass";
-            bp.frequency.setValueAtTime(2200 + intensity * 1200, now);
-            bp.Q.value = 2.6;
+            bp.frequency.setValueAtTime(1500 + pitch * 800, now);
             const ng = c.createGain();
-            ng.gain.setValueAtTime(0.025 + intensity * 0.02, now);
-            ng.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
-            src.connect(bp);
+            ng.gain.setValueAtTime(0.03, now);
+            ng.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            s.connect(bp);
             bp.connect(ng);
             ng.connect(c.destination);
-            src.start(now, Math.random() * 0.5, 0.025);
+            s.start(now, Math.random() * 0.4, 0.09);
         }
     };
 
-    const overheat = () => {
+    const layerDing = (layerIdx) => {
         const c = ensureCtx();
         if (!c) return;
         const now = c.currentTime;
+        const notes = [329.63, 392.0, 493.88, 587.33];
+        const f = notes[layerIdx % notes.length];
         const osc = c.createOscillator();
         const g = c.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(125, now);
-        osc.frequency.exponentialRampToValueAtTime(560, now + 1.05);
-        const lp = c.createBiquadFilter();
-        lp.type = "lowpass";
-        lp.frequency.setValueAtTime(420, now);
-        lp.frequency.exponentialRampToValueAtTime(2400, now + 1.05);
-        g.gain.setValueAtTime(0.015, now);
-        g.gain.linearRampToValueAtTime(0.09, now + 0.9);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 1.18);
-        osc.connect(lp);
-        lp.connect(g);
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.09, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.connect(g);
         g.connect(c.destination);
         osc.start(now);
-        osc.stop(now + 1.2);
+        osc.stop(now + 0.45);
     };
 
-    const jamClank = () => {
+    const oops = () => {
         const c = ensureCtx();
         if (!c) return;
         const now = c.currentTime;
         const osc = c.createOscillator();
         const g = c.createGain();
         osc.type = "square";
-        osc.frequency.setValueAtTime(210, now);
-        osc.frequency.exponentialRampToValueAtTime(34, now + 0.22);
-        g.gain.setValueAtTime(0.14, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(98, now + 0.16);
+        g.gain.setValueAtTime(0.055, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
         osc.connect(g);
         g.connect(c.destination);
         osc.start(now);
-        osc.stop(now + 0.26);
+        osc.stop(now + 0.19);
     };
 
-    const burnCrackle = () => {
-        const c = ensureCtx();
-        if (!c || !noiseBuffer) return;
-        const now = c.currentTime;
-        const src = c.createBufferSource();
-        src.buffer = noiseBuffer;
-        src.loop = true;
-        const bp = c.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.frequency.setValueAtTime(1600, now);
-        bp.frequency.exponentialRampToValueAtTime(4200, now + 0.9);
-        bp.Q.value = 1.4;
-        const g = c.createGain();
-        g.gain.setValueAtTime(0.01, now);
-        g.gain.linearRampToValueAtTime(0.11, now + 0.22);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
-        src.connect(bp);
-        bp.connect(g);
-        g.connect(c.destination);
-        src.start(now);
-        src.stop(now + 1.3);
-
-        // Random sharp acetate pops
-        for (let i = 0; i < 8; i++) {
-            const t = now + 0.08 + i * 0.12 + Math.random() * 0.06;
-            const pop = c.createBufferSource();
-            pop.buffer = noiseBuffer;
-            const pg = c.createGain();
-            pg.gain.setValueAtTime(0.075 * (0.6 + Math.random() * 0.5), t);
-            pg.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
-            pop.connect(pg);
-            pg.connect(c.destination);
-            pop.start(t, Math.random() * 0.5, 0.03);
-        }
-    };
-
-    const revealBoom = () => {
+    const revealFanfare = () => {
         const c = ensureCtx();
         if (!c) return;
         const now = c.currentTime;
-        // Deep cinema sub impact
-        const sub = c.createOscillator();
-        const sg = c.createGain();
-        sub.type = "sine";
-        sub.frequency.setValueAtTime(128, now);
-        sub.frequency.exponentialRampToValueAtTime(34, now + 0.9);
-        sg.gain.setValueAtTime(0.26, now);
-        sg.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
-        sub.connect(sg);
-        sg.connect(c.destination);
-        sub.start(now);
-        sub.stop(now + 1.05);
-
-        // Warm theatrical shimmer chord
-        [261.63, 329.63, 392.0, 523.25, 659.25].forEach((freq, idx) => {
+        [293.66, 369.99, 440.0, 587.33, 739.99].forEach((f, i) => {
             const osc = c.createOscillator();
             const g = c.createGain();
             osc.type = "triangle";
-            const t = now + 0.04 + idx * 0.045;
-            osc.frequency.setValueAtTime(freq, t);
+            const t = now + i * 0.06;
+            osc.frequency.setValueAtTime(f, t);
             g.gain.setValueAtTime(0.001, t);
-            g.gain.linearRampToValueAtTime(0.085, t + 0.06);
-            g.gain.exponentialRampToValueAtTime(0.001, t + 1.6);
+            g.gain.linearRampToValueAtTime(0.085, t + 0.05);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
             osc.connect(g);
             g.connect(c.destination);
             osc.start(t);
-            osc.stop(t + 1.65);
+            osc.stop(t + 1.55);
         });
     };
 
@@ -201,256 +131,104 @@ function createProjectorAudio() {
         }
     };
 
-    return { tick, overheat, jamClank, burnCrackle, revealBoom, close };
+    return { splashPop, layerDing, oops, revealFanfare, close };
 }
 
-/** Multi-harmonic organic radius noise so the film burn looks like real melted celluloid. */
-function organicRadius(baseR, theta, seed) {
-    const wobble =
-        Math.sin(theta * 5 + seed * 1.9) * 0.085 +
-        Math.cos(theta * 9 - seed * 3.1) * 0.055 +
-        Math.sin(theta * 14 + seed * 5.2) * 0.032 +
-        Math.cos(theta * 21 - seed * 2.4) * 0.018;
-    return baseR * (1 + wobble);
-}
+/** Charming animated Bollywood hoarding painter SVG character. */
+function PainterCharacter({ mood, activeColor }) {
+    const isThumbsUp = mood === "proud";
+    const isAnnoyed = mood === "annoyed";
+    const isCheering = mood === "cheer" || mood === "frantic";
+    const isIdle = mood === "idle";
 
-/** Full-viewport canvas film burn portal that consumes the entire website UI. */
-function FilmBurnRevealOverlay({
-    revealSrc,
-    starName,
-    starRole,
-    isAudioMuted,
-    audioRef,
-    onClose,
-    onReplay,
-    onBurnDone,
-}) {
-    const canvasRef = useRef(null);
-    const [burnComplete, setBurnComplete] = useState(false);
+    return (
+        <svg className={`hp3-painter mood-${mood}`} viewBox="0 0 110 150" aria-hidden="true">
+            <g transform="translate(18, 92)">
+                <rect x="0" y="6" width="18" height="20" rx="3" fill="#c9c2b2" stroke="#1b0c09" strokeWidth="2" />
+                <ellipse cx="9" cy="6" rx="9" ry="3.5" fill={activeColor} stroke="#1b0c09" strokeWidth="1.5" />
+            </g>
+            <rect x="37" y="108" width="14" height="30" rx="5" fill="#2c3e50" stroke="#180d0b" strokeWidth="2" />
+            <rect x="59" y="108" width="14" height="30" rx="5" fill="#2c3e50" stroke="#180d0b" strokeWidth="2" />
+            <ellipse cx="42" cy="140" rx="10" ry="5" fill="#5e3219" stroke="#180d0b" strokeWidth="1.8" />
+            <ellipse cx="68" cy="140" rx="10" ry="5" fill="#5e3219" stroke="#180d0b" strokeWidth="1.8" />
+            <rect x="32" y="62" width="46" height="50" rx="12" fill="#f6e7c1" stroke="#180d0b" strokeWidth="2.2" />
+            <path d="M36 74 L74 74 L76 112 L34 112 Z" fill="#138a82" stroke="#180d0b" strokeWidth="2" />
+            <rect x="39" y="63" width="7" height="14" fill="#138a82" stroke="#180d0b" strokeWidth="1.5" />
+            <rect x="64" y="63" width="7" height="14" fill="#138a82" stroke="#180d0b" strokeWidth="1.5" />
+            <circle cx="42.5" cy="76" r="2.3" fill="#f2b01e" />
+            <circle cx="67.5" cy="76" r="2.3" fill="#f2b01e" />
+            <rect x="46" y="88" width="18" height="14" rx="3" fill="#0d6962" stroke="#180d0b" strokeWidth="1.5" />
 
-    useEffect(() => {
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        return () => {
-            document.body.style.overflow = prevOverflow;
-        };
-    }, []);
+            <g className={`hp3-head${isIdle ? " is-curious" : ""}`}>
+                <rect x="48" y="54" width="14" height="10" rx="4" fill="#d99666" stroke="#180d0b" strokeWidth="1.8" />
+                <circle cx="32" cy="39" r="5" fill="#d99666" stroke="#180d0b" strokeWidth="1.8" />
+                <circle cx="78" cy="39" r="5" fill="#d99666" stroke="#180d0b" strokeWidth="1.8" />
+                <circle cx="55" cy="38" r="22" fill="#e5a474" stroke="#180d0b" strokeWidth="2.2" />
+                <ellipse cx="42" cy="43" rx="3.8" ry="2.2" fill={activeColor} opacity="0.85" />
+                <path d="M31 28 L55 8 L79 28 L75 33 L35 33 Z" fill="#f3e6c8" stroke="#180d0b" strokeWidth="2.2" strokeLinejoin="round" />
+                <rect x="33" y="29" width="44" height="5" rx="2" fill="#e6d3a7" stroke="#180d0b" strokeWidth="1.6" />
+                <path d={isAnnoyed ? "M42 30 L50 34" : "M42 33 Q46 29 50 32"} stroke="#1f110c" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+                <path d={isAnnoyed ? "M68 30 L60 34" : "M60 32 Q64 29 68 33"} stroke="#1f110c" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+                <circle cx="46" cy="38" r="2.7" fill="#1b0e0b" />
+                <circle cx="64" cy="38" r="2.7" fill="#1b0e0b" />
+                <path d="M55 46 C49 43, 41 44, 38 49 C44 48, 49 49, 55 47 C61 49, 66 48, 72 49 C69 44, 61 43, 55 46 Z" fill="#1f110c" />
+                {isAnnoyed ? (
+                    <path d="M49 54 Q55 49 61 54" stroke="#6b1d14" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+                ) : isCheering || isThumbsUp ? (
+                    <path d="M47 50 Q55 59 63 50 Z" fill="#fff6e0" stroke="#180d0b" strokeWidth="1.6" />
+                ) : (
+                    <path d="M50 52 Q55 55 60 52" stroke="#6b1d14" strokeWidth="2" fill="none" strokeLinecap="round" />
+                )}
+            </g>
 
-    useEffect(() => {
-        const onKey = (ev) => {
-            if (ev.key === "Escape") onClose();
-        };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [onClose]);
+            <g>
+                <path
+                    d={
+                        isThumbsUp
+                            ? "M34 74 C20 68, 16 54, 22 44"
+                            : isAnnoyed
+                              ? "M34 74 C16 66, 12 46, 20 34"
+                              : "M34 74 C22 82, 20 96, 26 102"
+                    }
+                    stroke="#f6e7c1"
+                    strokeWidth="11"
+                    strokeLinecap="round"
+                    fill="none"
+                />
+                <path
+                    d={
+                        isThumbsUp
+                            ? "M34 74 C20 68, 16 54, 22 44"
+                            : isAnnoyed
+                              ? "M34 74 C16 66, 12 46, 20 34"
+                              : "M34 74 C22 82, 20 96, 26 102"
+                    }
+                    stroke="#180d0b"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    fill="none"
+                />
+                {isThumbsUp ? (
+                    <g transform="translate(21, 41)">
+                        <circle r="7" fill="#e5a474" stroke="#180d0b" strokeWidth="1.8" />
+                        <rect x="-3" y="-15" width="6" height="11" rx="3" fill="#e5a474" stroke="#180d0b" strokeWidth="1.8" />
+                    </g>
+                ) : (
+                    <circle cx={isAnnoyed ? 20 : 26} cy={isAnnoyed ? 34 : 102} r="6.2" fill="#e5a474" stroke="#180d0b" strokeWidth="1.8" />
+                )}
+            </g>
 
-    useEffect(() => {
-        const canvas = canvasRef.current;
-        if (!canvas) return undefined;
-
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (reduced) {
-            onBurnDone?.();
-            const raf = window.requestAnimationFrame(() => setBurnComplete(true));
-            return () => window.cancelAnimationFrame(raf);
-        }
-
-        const ctx = canvas.getContext("2d");
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        let width = window.innerWidth;
-        let height = window.innerHeight;
-        canvas.width = Math.floor(width * dpr);
-        canvas.height = Math.floor(height * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        const maxDist = Math.hypot(width, height) * 0.68;
-        const durationMs = 1380;
-        const startTime = performance.now();
-        let rafId = null;
-        let revealPlayed = false;
-
-        if (!isAudioMuted) {
-            audioRef.current?.burnCrackle();
-        }
-
-        const sparks = Array.from({ length: 42 }, () => ({
-            angle: Math.random() * Math.PI * 2,
-            speed: 0.4 + Math.random() * 1.15,
-            size: 1.5 + Math.random() * 3.2,
-            offset: (Math.random() - 0.5) * 18,
-            life: 0.35 + Math.random() * 0.65,
-        }));
-
-        const buildContour = (baseR, seed) => {
-            const steps = 96;
-            ctx.beginPath();
-            for (let i = 0; i <= steps; i++) {
-                const theta = (i / steps) * Math.PI * 2;
-                const r = Math.max(0, organicRadius(baseR, theta, seed));
-                const x = width / 2 + Math.cos(theta) * r;
-                const y = height / 2 + Math.sin(theta) * r;
-                if (i === 0) ctx.moveTo(x, y);
-                else ctx.lineTo(x, y);
-            }
-            ctx.closePath();
-        };
-
-        const render = (now) => {
-            const rawT = Math.min(1, (now - startTime) / durationMs);
-            // Slow ember ignition -> rapid tearing spread -> full consumption
-            const eased = rawT < 0.25 ? rawT * rawT * 1.4 : 0.0875 + Math.pow((rawT - 0.25) / 0.75, 2.05) * 0.9125;
-            const radius = 14 + eased * maxDist;
-            const seed = 2.4 + rawT * 3.4;
-
-            ctx.globalCompositeOperation = "source-over";
-            ctx.clearRect(0, 0, width, height);
-
-            // Unburned vintage dark celluloid layer covering the entire website viewport
-            const bgGrad = ctx.createRadialGradient(
-                width / 2,
-                height / 2,
-                radius * 0.4,
-                width / 2,
-                height / 2,
-                Math.max(width, height) * 0.8
-            );
-            bgGrad.addColorStop(0, "#1c0e0c");
-            bgGrad.addColorStop(0.55, "#0f0708");
-            bgGrad.addColorStop(1, "#050203");
-            ctx.fillStyle = bgGrad;
-            ctx.fillRect(0, 0, width, height);
-
-            // Subtle film sprocket hints along left & right edges of unburned celluloid
-            ctx.fillStyle = "rgba(243, 230, 200, 0.08)";
-            for (let y = 16; y < height; y += 54) {
-                ctx.fillRect(10, y, 16, 28);
-                ctx.fillRect(width - 26, y, 16, 28);
-            }
-
-            // Outer blistered soot/char ring
-            buildContour(radius + 32, seed + 0.5);
-            ctx.fillStyle = "rgba(42, 14, 8, 0.92)";
-            ctx.fill();
-
-            // Molten crimson-orange ember rim
-            buildContour(radius + 15, seed + 0.2);
-            const rimGrad = ctx.createRadialGradient(
-                width / 2,
-                height / 2,
-                Math.max(1, radius - 6),
-                width / 2,
-                height / 2,
-                radius + 26
-            );
-            rimGrad.addColorStop(0, "#fff8d6");
-            rimGrad.addColorStop(0.32, "#ffae24");
-            rimGrad.addColorStop(0.68, "#d13212");
-            rimGrad.addColorStop(1, "#2b0c06");
-            ctx.fillStyle = rimGrad;
-            ctx.fill();
-
-            // Punch out the organic melted hole so the star photograph shines behind it
-            ctx.globalCompositeOperation = "destination-out";
-            buildContour(radius, seed);
-            ctx.fillStyle = "#000";
-            ctx.fill();
-
-            // Glowing sparks flying off the burning rim
-            ctx.globalCompositeOperation = "screen";
-            sparks.forEach((sp) => {
-                const sr = radius + sp.offset + rawT * 95 * sp.speed;
-                const sx = width / 2 + Math.cos(sp.angle + rawT * 0.4) * sr;
-                const sy = height / 2 + Math.sin(sp.angle + rawT * 0.4) * sr;
-                const alpha = Math.max(0, (1 - rawT * 0.92) * sp.life);
-                ctx.fillStyle = `rgba(255, 212, 112, ${alpha.toFixed(3)})`;
-                ctx.beginPath();
-                ctx.arc(sx, sy, sp.size, 0, Math.PI * 2);
-                ctx.fill();
-            });
-
-            if (rawT > 0.72 && !revealPlayed) {
-                revealPlayed = true;
-                if (!isAudioMuted) {
-                    audioRef.current?.revealBoom();
-                }
-            }
-
-            if (rawT < 1) {
-                rafId = window.requestAnimationFrame(render);
-            } else {
-                setBurnComplete(true);
-                onBurnDone?.();
-            }
-        };
-
-        const handleResize = () => {
-            width = window.innerWidth;
-            height = window.innerHeight;
-            canvas.width = Math.floor(width * dpr);
-            canvas.height = Math.floor(height * dpr);
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        };
-        window.addEventListener("resize", handleResize);
-        rafId = window.requestAnimationFrame(render);
-
-        return () => {
-            if (rafId) window.cancelAnimationFrame(rafId);
-            window.removeEventListener("resize", handleResize);
-        };
-    }, [isAudioMuted, audioRef, onBurnDone]);
-
-    return createPortal(
-        <div
-            className={`pj-burn-portal${burnComplete ? " is-complete" : ""}`}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${starName} reveal`}
-        >
-            {/* Full-viewport star photograph behind the burning film layer */}
-            <div className="pj-reveal-backdrop">
-                <img className="pj-reveal-photo" src={revealSrc} alt={starName} />
-                <div className="pj-reveal-vignette" aria-hidden="true" />
-                <div className="pj-reveal-glow" aria-hidden="true" />
-                <div className="pj-reveal-embers" aria-hidden="true">
-                    {Array.from({ length: 18 }).map((_, i) => (
-                        <span
-                            key={i}
-                            className="pj-ember-dot"
-                            style={{
-                                left: `${6 + ((i * 17) % 88)}%`,
-                                animationDelay: `${(i % 7) * 0.45}s`,
-                                animationDuration: `${4.2 + (i % 4) * 1.1}s`,
-                            }}
-                        />
-                    ))}
-                </div>
-            </div>
-
-            {/* Celebratory film-title reveal typography */}
-            <div className={`pj-reveal-content${burnComplete ? " is-visible" : ""}`}>
-                <span className="pj-reveal-kicker">★ GANDHAAR 2027 PRESENTS ★</span>
-                <h2 className="pj-reveal-name">{starName}</h2>
-                {starRole && <p className="pj-reveal-role">{starRole}</p>}
-                <div className="pj-reveal-rule" aria-hidden="true" />
-
-                <div className="pj-reveal-actions">
-                    <button type="button" className="pj-btn pj-btn-gold" onClick={onReplay}>
-                        <RotateCcw size={16} aria-hidden="true" />
-                        Replay
-                    </button>
-                    <button type="button" className="pj-btn pj-btn-ghost" onClick={onClose}>
-                        <X size={16} aria-hidden="true" />
-                        Return to Site
-                    </button>
-                </div>
-            </div>
-
-            {/* Organic canvas film-burn overlay */}
-            {!burnComplete && (
-                <canvas ref={canvasRef} className="pj-burn-canvas" aria-hidden="true" />
-            )}
-        </div>,
-        document.body
+            <g className={`hp3-arm-right${isIdle ? " is-scratching" : ""}${isCheering ? " is-painting" : ""}`}>
+                <path d="M76 74 C92 68, 96 52, 88 38" stroke="#f6e7c1" strokeWidth="11" strokeLinecap="round" fill="none" />
+                <path d="M76 74 C92 68, 96 52, 88 38" stroke="#180d0b" strokeWidth="2" strokeLinecap="round" fill="none" />
+                <circle cx="88" cy="38" r="6" fill="#e5a474" stroke="#180d0b" strokeWidth="1.8" />
+                <g transform="translate(88, 36) rotate(22)">
+                    <rect x="-3" y="-26" width="6" height="28" rx="3" fill="#9c5a2a" stroke="#180d0b" strokeWidth="1.6" />
+                    <rect x="-6.5" y="-32" width="13" height="7" rx="1.5" fill="#d9d2c5" stroke="#180d0b" strokeWidth="1.5" />
+                    <path d="M-8 -32 L8 -32 L10 -46 Q0 -50 -10 -46 Z" fill={activeColor} stroke="#180d0b" strokeWidth="1.6" />
+                </g>
+            </g>
+        </svg>
     );
 }
 
@@ -467,40 +245,30 @@ export default function TheatreRevealPage({
 
     const audioRef = useRef(null);
     useEffect(() => {
-        audioRef.current = createProjectorAudio();
+        audioRef.current = createPainterAudio();
         return () => {
             audioRef.current?.close();
             audioRef.current = null;
         };
     }, []);
 
-    // waiting | cranking | overheating | jammed | burning | revealed
-    const [phase, setPhase] = useState("waiting");
-    const [progress, setProgress] = useState(0);
-    const [isGrabbing, setIsGrabbing] = useState(false);
-    const [portalOpen, setPortalOpen] = useState(false);
+    // painting | frantic | revealed
+    const [phase, setPhase] = useState("painting");
+    const [activeLayer, setActiveLayer] = useState(0);
+    const [layerPcts, setLayerPcts] = useState([0, 0, 0, 0]);
+    const [mood, setMood] = useState("idle");
+    const [bubble, setBubble] = useState("PAINT ALL 4 COLOURS ON THE 3D HOARDING!");
 
-    const crankHubRef = useRef(null);
-
-    const simRef = useRef({
-        angle: 0,
-        vel: 0,
-        progress: 0,
-        stripOffset: 0,
-        lastTickAt: 0,
-        lastAnglePointer: null,
-        lastLinearX: null,
-        pointerId: null,
-        buttonHeld: false,
-        triggeredOverheat: false,
-    });
+    const controllerRef = useRef(null);
     const phaseRef = useRef(phase);
     useEffect(() => {
         phaseRef.current = phase;
     }, [phase]);
+    const completedSetRef = useRef(new Set());
+    const lastSoundRef = useRef(0);
     const timersRef = useRef([]);
 
-    const clearAllTimers = useCallback(() => {
+    const clearTimers = useCallback(() => {
         timersRef.current.forEach((id) => window.clearTimeout(id));
         timersRef.current = [];
     }, []);
@@ -511,350 +279,221 @@ export default function TheatreRevealPage({
         return id;
     }, []);
 
-    useEffect(() => {
-        return () => {
-            clearAllTimers();
-        };
-    }, [clearAllTimers]);
+    useEffect(() => () => clearTimers(), [clearTimers]);
 
-    const triggerOverheatSequence = useCallback(() => {
-        const s = simRef.current;
-        if (s.triggeredOverheat) return;
-        s.triggeredOverheat = true;
-        s.buttonHeld = false;
-        s.pointerId = null;
-        setIsGrabbing(false);
-
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            setPortalOpen(true);
-            setPhase("revealed");
-            return;
-        }
-
-        setPhase("overheating");
-        if (!audioMutedRef.current) {
-            audioRef.current?.overheat();
-        }
-
-        // Runaway overheat -> abrupt film jam -> ignite full-viewport film burn
-        schedule(() => {
-            setPhase("jammed");
-            s.vel = 0;
-            if (!audioMutedRef.current) {
-                audioRef.current?.jamClank();
-            }
-        }, 1250);
-
-        schedule(() => {
-            setPhase("burning");
-            setPortalOpen(true);
-        }, 1950);
-    }, [schedule]);
-
-    const addCrankDelta = useCallback(
-        (deltaRad) => {
-            if (phaseRef.current !== "waiting" && phaseRef.current !== "cranking") return;
-            const s = simRef.current;
-            const abs = Math.abs(deltaRad);
-            if (abs < 0.004) return;
-
-            if (phaseRef.current === "waiting") {
-                setPhase("cranking");
-            }
-
-            // Reward both clockwise and enthusiastic counter-clockwise cranking.
-            s.angle += deltaRad;
-            s.vel = Math.min(18, Math.max(s.vel * 0.65, abs * 22));
-            s.progress = Math.min(1, s.progress + abs / CRANK_TARGET_RAD);
-            s.stripOffset += abs * 18;
-            setProgress(s.progress);
-
-            const now = performance.now();
-            const minGap = Math.max(48, 170 - s.progress * 110);
-            if (!audioMutedRef.current && now - s.lastTickAt > minGap) {
-                s.lastTickAt = now;
-                audioRef.current?.tick(s.progress);
-            }
-
-            if (s.progress >= 1) {
-                triggerOverheatSequence();
+    const say = useCallback(
+        (text, nextMood, revertMs = 1700) => {
+            setBubble(text);
+            setMood(nextMood);
+            if (revertMs > 0) {
+                schedule(() => {
+                    if (phaseRef.current === "painting") setMood("idle");
+                }, revertMs);
             }
         },
-        [triggerOverheatSequence]
+        [schedule]
     );
 
-    // Smooth inertia loop for spinning reels, runaway overheat, and hold-to-crank fallback.
-    useEffect(() => {
-        let rafId = null;
-        let last = performance.now();
+    const triggerFinale = useCallback(() => {
+        if (phaseRef.current !== "painting") return;
+        setPhase("frantic");
+        setMood("frantic");
+        setBubble("WAIT! FLIPPING THE HOARDING!");
+        controllerRef.current?.burstAllColors();
+        if (!audioMutedRef.current) audioRef.current?.revealFanfare();
 
-        const loop = (now) => {
-            const dt = Math.min(0.05, (now - last) / 1000);
-            last = now;
-            const s = simRef.current;
-            const p = phaseRef.current;
+        schedule(() => {
+            setPhase("revealed");
+            setMood("proud");
+            setBubble("BLOCKBUSTER! MY BEST WORK!");
+        }, 1250);
+    }, [schedule]);
 
-            if (p === "overheating") {
-                s.angle += dt * 24;
-                s.stripOffset += dt * 420;
-            } else if (p === "cranking" || p === "waiting") {
-                if (s.buttonHeld) {
-                    addCrankDelta(BUTTON_CRANK_BOOST * dt * 60 * 0.35);
-                } else if (s.vel > 0.04) {
-                    s.angle += s.vel * dt * 0.45;
-                    s.stripOffset += s.vel * dt * 16;
-                    s.vel *= Math.pow(0.14, dt);
-                } else if (s.vel !== 0) {
-                    s.vel = 0;
-                }
+    const handleStrokeProgress = useCallback(
+        (pcts) => {
+            setLayerPcts(pcts);
+            if (phaseRef.current !== "painting") return;
+
+            const now = performance.now();
+            if (!audioMutedRef.current && now - lastSoundRef.current > 110) {
+                lastSoundRef.current = now;
+                audioRef.current?.splashPop(activeLayer / 3);
             }
 
-            rafId = window.requestAnimationFrame(loop);
-        };
+            // Auto-snap any layer that crosses the threshold -> juicy burst + next colour!
+            pcts.forEach((pct, idx) => {
+                if (pct >= LAYER_SNAP_PCT && !completedSetRef.current.has(idx)) {
+                    completedSetRef.current.add(idx);
+                    if (pct < 100) {
+                        controllerRef.current?.splashLayer(idx);
+                    }
+                    if (!audioMutedRef.current) audioRef.current?.layerDing(idx);
+                    say(LAYER_QUIPS[idx], "cheer", 1800);
 
-        rafId = window.requestAnimationFrame(loop);
-        return () => {
-            if (rafId) window.cancelAnimationFrame(rafId);
-        };
-    }, [addCrankDelta]);
+                    const nextUnfinished = [0, 1, 2, 3].find((i) => !completedSetRef.current.has(i));
+                    if (nextUnfinished !== undefined) {
+                        setActiveLayer(nextUnfinished);
+                    } else {
+                        triggerFinale();
+                    }
+                }
+            });
+        },
+        [activeLayer, say, triggerFinale]
+    );
 
-    const handleCrankPointerDown = (ev) => {
-        if (phase !== "waiting" && phase !== "cranking") return;
-        if (ev.pointerType === "mouse" && ev.button !== 0) return;
-        ev.preventDefault();
-        const hub = crankHubRef.current?.getBoundingClientRect();
-        if (!hub) return;
-        const cx = hub.left + hub.width / 2;
-        const cy = hub.top + hub.height / 2;
-        simRef.current.pointerId = ev.pointerId;
-        simRef.current.lastAnglePointer = Math.atan2(ev.clientY - cy, ev.clientX - cx);
-        simRef.current.lastLinearX = ev.clientX;
-        setIsGrabbing(true);
-        ev.currentTarget.setPointerCapture?.(ev.pointerId);
+    const handleOutsideSplash = useCallback(() => {
+        if (!audioMutedRef.current) audioRef.current?.oops();
+        say("NOT THERE, BOSS! ON THE BOARD!", "annoyed", 1500);
+    }, [say]);
+
+    const handleSplatBomb = () => {
+        if (phase !== "painting") return;
+        if (!audioMutedRef.current) audioRef.current?.splashPop(0.8);
+        controllerRef.current?.splatBomb(activeLayer);
+        say("KABOOM! ARTISTIC FREEDOM!", "cheer", 1300);
     };
 
-    const handleCrankPointerMove = (ev) => {
-        const s = simRef.current;
-        if (s.pointerId !== ev.pointerId) return;
-        const hub = crankHubRef.current?.getBoundingClientRect();
-        if (!hub) return;
-        const cx = hub.left + hub.width / 2;
-        const cy = hub.top + hub.height / 2;
-        const ang = Math.atan2(ev.clientY - cy, ev.clientX - cx);
-        let dAng = ang - s.lastAnglePointer;
-        if (dAng > Math.PI) dAng -= Math.PI * 2;
-        if (dAng < -Math.PI) dAng += Math.PI * 2;
-
-        // Also support comfortable linear swipes on touchscreens.
-        const dist = Math.hypot(ev.clientX - cx, ev.clientY - cy);
-        const linearDelta = (ev.clientX - s.lastLinearX) * 0.018;
-        s.lastAnglePointer = ang;
-        s.lastLinearX = ev.clientX;
-
-        const applied = dist < 24 ? linearDelta : dAng;
-        addCrankDelta(applied);
-    };
-
-    const handleCrankPointerUp = (ev) => {
-        const s = simRef.current;
-        if (s.pointerId !== ev.pointerId) return;
-        if (ev.currentTarget.hasPointerCapture?.(ev.pointerId)) {
-            ev.currentTarget.releasePointerCapture(ev.pointerId);
-        }
-        s.pointerId = null;
-        s.lastAnglePointer = null;
-        s.lastLinearX = null;
-        setIsGrabbing(false);
+    const handleSplashActiveLayer = () => {
+        if (phase !== "painting") return;
+        controllerRef.current?.splashLayer(activeLayer);
     };
 
     const handleSkip = useCallback(() => {
-        clearAllTimers();
-        simRef.current.buttonHeld = false;
-        setIsGrabbing(false);
-        setProgress(1);
+        clearTimers();
+        completedSetRef.current = new Set([0, 1, 2, 3]);
+        controllerRef.current?.revealNow();
+        setLayerPcts([100, 100, 100, 100]);
         setPhase("revealed");
-        setPortalOpen(true);
-    }, [clearAllTimers]);
+        setMood("proud");
+        setBubble("BLOCKBUSTER! MY BEST WORK!");
+    }, [clearTimers]);
 
     const handleReplay = useCallback(() => {
-        clearAllTimers();
-        simRef.current = {
-            angle: 0,
-            vel: 0,
-            progress: 0,
-            stripOffset: 0,
-            lastTickAt: 0,
-            lastAnglePointer: null,
-            lastLinearX: null,
-            pointerId: null,
-            buttonHeld: false,
-            triggeredOverheat: false,
-        };
-        setPortalOpen(false);
-        setProgress(0);
-        setIsGrabbing(false);
-        setPhase("waiting");
-    }, [clearAllTimers]);
+        clearTimers();
+        completedSetRef.current = new Set();
+        setPhase("painting");
+        setActiveLayer(0);
+        setLayerPcts([0, 0, 0, 0]);
+        setMood("idle");
+        setBubble("PAINT ALL 4 COLOURS ON THE 3D HOARDING!");
+        controllerRef.current?.reset();
+    }, [clearTimers]);
 
-    const handleClosePortal = useCallback(() => {
-        setPortalOpen(false);
-        setPhase("revealed");
-    }, []);
-
-    const handleBurnDone = useCallback(() => {
-        setPhase("revealed");
-    }, []);
-
-    const handlePedalDown = () => {
-        if (phase !== "waiting" && phase !== "cranking") return;
-        simRef.current.buttonHeld = true;
-        addCrankDelta(0.28);
-    };
-    const handlePedalUp = () => {
-        simRef.current.buttonHeld = false;
-    };
-
-    const statusText = getStatusMessage(progress, phase);
-    const pct = Math.round(progress * 100);
-    const beamStrength = phase === "overheating" ? 1 : phase === "jammed" ? 0.55 : 0.25 + progress * 0.72;
-    const isRevealedInline = phase === "revealed" && !portalOpen;
+    const totalPct = Math.round(layerPcts.reduce((a, b) => a + b, 0) / 4);
+    const activeObj = PAINT_LAYERS[activeLayer];
 
     return (
-        <div
-            className={`theatre-reveal-page pj-stage phase-${phase}`}
-            style={{
-                "--pj-progress": progress.toFixed(3),
-                "--pj-beam": beamStrength.toFixed(3),
-            }}
-        >
-            {/* Top-right Skip / Replay controls */}
-            <div className="pj-controls-bar">
-                {phase !== "revealed" && (
-                    <button type="button" className="pj-chip-btn" onClick={handleSkip}>
+        <div className={`theatre-reveal-page hp3-stage phase-${phase}`}>
+            {/* Full-bleed 3D Three.js Indian Cinema Street & Hoarding Diorama */}
+            <HoardingScene3D
+                revealSrc={revealSrc}
+                activeLayer={activeLayer}
+                phaseRef={phaseRef}
+                controllerRef={controllerRef}
+                onStrokeProgress={handleStrokeProgress}
+                onOutsideSplash={handleOutsideSplash}
+            />
+
+            {/* Top-right Skip Intro / Replay */}
+            <div className="hp3-top-controls">
+                {phase !== "revealed" ? (
+                    <button type="button" className="hp3-chip-btn" onClick={handleSkip}>
                         <SkipForward size={14} aria-hidden="true" />
                         Skip Intro
                     </button>
-                )}
-                {isRevealedInline && (
-                    <button type="button" className="pj-chip-btn pj-chip-gold" onClick={handleReplay}>
+                ) : (
+                    <button type="button" className="hp3-chip-btn hp3-chip-gold" onClick={handleReplay}>
                         <RotateCcw size={14} aria-hidden="true" />
                         Replay
                     </button>
                 )}
             </div>
 
-            {isRevealedInline ? (
-                /* Inline revealed showcase after closing the full-viewport burn portal */
-                <div className="pj-inline-revealed">
-                    <img className="pj-inline-photo" src={revealSrc} alt={starName} />
-                    <div className="pj-inline-scrim" aria-hidden="true" />
-                    <div className="pj-inline-copy">
-                        <span className="pj-reveal-kicker">★ GANDHAAR 2027 PRESENTS ★</span>
-                        <h3 className="pj-inline-name">{starName}</h3>
-                        {starRole && <p className="pj-inline-role">{starRole}</p>}
-                        <div className="pj-inline-actions">
-                            <button
-                                type="button"
-                                className="pj-btn pj-btn-gold"
-                                onClick={() => setPortalOpen(true)}
-                            >
-                                <Play size={15} aria-hidden="true" />
-                                View Fullscreen
-                            </button>
-                            <button
-                                type="button"
-                                className="pj-btn pj-btn-ghost"
-                                onClick={handleReplay}
-                            >
-                                <RotateCcw size={15} aria-hidden="true" />
-                                Replay Reveal
-                            </button>
-                        </div>
+            {/* Scene Headline */}
+            <header className="hp3-header">
+                <span className="hp3-eyebrow">
+                    {phase === "revealed"
+                        ? "★ GANDHAAR TALKIES PRESENTS ★"
+                        : `3D HOARDING STUDIO · ${totalPct}% PAINTED`}
+                </span>
+                <h3 className="hp3-headline">
+                    {phase === "revealed"
+                        ? starName
+                        : phase === "frantic"
+                          ? "FLIPPING THE BILLBOARD!"
+                          : `LAYER ${activeLayer + 1}: PAINT THE ${activeObj.label.toUpperCase()}!`}
+                </h3>
+                {phase === "revealed" && starRole && (
+                    <p className="hp3-subrole">{starRole}</p>
+                )}
+            </header>
+
+            {/* Charming Animated Painter perched beside the 3D scaffolding */}
+            <div className={`hp3-painter-dock${phase === "frantic" ? " is-jumping" : ""}`}>
+                <div className="hp3-bubble" role="status">{bubble}</div>
+                <PainterCharacter mood={mood} activeColor={activeObj.hex} />
+            </div>
+
+            {/* Bottom 4-Colour Layer Palette + Crazy Splat Controls */}
+            {phase !== "revealed" ? (
+                <div className="hp3-toolbar">
+                    <div className="hp3-buckets" role="group" aria-label="Choose poster colour layer">
+                        {PAINT_LAYERS.map((layer) => {
+                            const selected = layer.id === activeLayer;
+                            const pct = layerPcts[layer.id];
+                            const done = pct >= 100;
+                            return (
+                                <button
+                                    key={layer.id}
+                                    type="button"
+                                    className={`hp3-bucket${selected ? " is-selected" : ""}${done ? " is-done" : ""}`}
+                                    aria-pressed={selected}
+                                    onClick={() => {
+                                        setActiveLayer(layer.id);
+                                        say(`${layer.id + 1}. ${layer.label.toUpperCase()}!`, "cheer", 1000);
+                                    }}
+                                >
+                                    <span className="hp3-swatch" style={{ background: layer.hex }}>
+                                        {layer.id + 1}
+                                    </span>
+                                    <span className="hp3-bucket-meta">
+                                        <b>{layer.label}</b>
+                                        <small>{done ? "DONE ✓" : `${pct}%`}</small>
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    <div className="hp3-actions">
+                        <button
+                            type="button"
+                            className="hp3-act-btn hp3-act-ghost"
+                            disabled={phase !== "painting"}
+                            onClick={handleSplatBomb}
+                        >
+                            <Bomb size={15} aria-hidden="true" />
+                            Splat Bomb
+                        </button>
+                        <button
+                            type="button"
+                            className="hp3-act-btn hp3-act-gold"
+                            disabled={phase !== "painting"}
+                            onClick={handleSplashActiveLayer}
+                        >
+                            <Sparkles size={15} aria-hidden="true" />
+                            Fill Layer
+                        </button>
                     </div>
                 </div>
             ) : (
-                /* Interactive 3D Three.js Projector Booth */
-                <div className="pj-booth pj-booth-3d">
-                    <ProjectorScene3D
-                        simRef={simRef}
-                        phaseRef={phaseRef}
-                        revealSrc={revealSrc}
-                        crankHubElRef={crankHubRef}
-                    />
-
-                    {/* Dynamic circular hit target synced straight to the 3D crank hub */}
-                    <div
-                        ref={crankHubRef}
-                        className={`pj-crank-hit pj-crank-hit-3d${isGrabbing ? " is-grabbing" : ""}${phase === "waiting" ? " is-inviting" : ""}`}
-                        onPointerDown={handleCrankPointerDown}
-                        onPointerMove={handleCrankPointerMove}
-                        onPointerUp={handleCrankPointerUp}
-                        onPointerCancel={handleCrankPointerUp}
-                        role="slider"
-                        aria-label="Crank the 3D projector handle to reveal the star"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={pct}
-                        tabIndex={0}
-                        onKeyDown={(ev) => {
-                            if (ev.key === " " || ev.key === "Enter" || ev.key === "ArrowRight" || ev.key === "ArrowUp") {
-                                ev.preventDefault();
-                                addCrankDelta(0.42);
-                            }
-                        }}
-                    />
-
-                    {/* Top Header Typography */}
-                    <header className="pj-header">
-                        <span className="pj-eyebrow">GANDHAAR TALKIES PRESENTS</span>
-                        <h3 className="pj-headline">THE STAR IS ON THE OTHER SIDE.</h3>
-                    </header>
-
-                    {/* Bottom Status, Progress Gauge & Accessible Crank Pedal */}
-                    <div className="pj-hud">
-                        <p className={`pj-status${phase === "overheating" ? " is-alert" : ""}`}>
-                            {phase === "overheating" && <Flame size={16} aria-hidden="true" />}
-                            {statusText}
-                        </p>
-
-                        <div className="pj-gauge" aria-hidden="true">
-                            <div
-                                className={`pj-gauge-fill${phase === "overheating" || phase === "jammed" ? " is-critical" : ""}`}
-                                style={{ width: `${pct}%` }}
-                            />
-                        </div>
-
-                        <div className="pj-hud-actions">
-                            <button
-                                type="button"
-                                className="pj-btn pj-btn-gold pj-crank-btn"
-                                disabled={phase === "overheating" || phase === "jammed" || phase === "burning"}
-                                onPointerDown={handlePedalDown}
-                                onPointerUp={handlePedalUp}
-                                onPointerLeave={handlePedalUp}
-                                onPointerCancel={handlePedalUp}
-                                onClick={() => addCrankDelta(0.45)}
-                            >
-                                <RotateCcw size={15} aria-hidden="true" />
-                                {phase === "waiting" ? "Drag Crank or Hold Here" : `Keep Cranking (${pct}%)`}
-                            </button>
-                        </div>
-                    </div>
+                <div className="hp3-toolbar hp3-toolbar-done">
+                    <button type="button" className="hp3-act-btn hp3-act-gold" onClick={handleReplay}>
+                        <RotateCcw size={15} aria-hidden="true" />
+                        Paint It Again
+                    </button>
                 </div>
-            )}
-
-            {/* FULL-VIEWPORT Film Burn + Star Reveal Portal */}
-            {portalOpen && (
-                <FilmBurnRevealOverlay
-                    revealSrc={revealSrc}
-                    starName={starName}
-                    starRole={starRole}
-                    isAudioMuted={isAudioMuted}
-                    audioRef={audioRef}
-                    onClose={handleClosePortal}
-                    onReplay={handleReplay}
-                    onBurnDone={handleBurnDone}
-                />
             )}
         </div>
     );
