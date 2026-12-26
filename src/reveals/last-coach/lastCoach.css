@@ -13,7 +13,7 @@
   overflow: hidden;
   border-radius: 20px;
   border: 2.5px solid #ffd147;
-  background: linear-gradient(180deg, #4c99d4 0%, #8ec8eb 52%, #ffe0b3 100%);
+  background: linear-gradient(180deg, #070d1c 0%, #142446 58%, #281730 100%);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
   color: #fff8ea;
   font-family: "Baloo 2", system-ui, sans-serif;
@@ -36,7 +36,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, #4c99d4 0%, #2d8be0 52%, #f4b375 100%);
+  background: linear-gradient(180deg, #070d1c 0%, #142446 58%, #281730 100%);
 }
 .lc-fallback-train {
   padding: 12px 24px;

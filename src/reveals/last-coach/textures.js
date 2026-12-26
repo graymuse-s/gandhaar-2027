@@ -18,122 +18,139 @@ export function createStationTextures() {
     return tex;
   };
 
-  // 1) Natural bright grey concrete platform flooring + yellow tactile paving + subtle red edge band
+  // 1) Moonlit slate-concrete platform flooring + bright yellow tactile paving + golden window reflections
   const platCanvas = document.createElement('canvas');
   platCanvas.width = 512;
   platCanvas.height = 512;
   const pCtx = platCanvas.getContext('2d');
-  pCtx.fillStyle = '#bcbec4';
+  pCtx.fillStyle = '#5c6173';
   pCtx.fillRect(0, 0, 512, 512);
   for (let y = 0; y < 512; y += 64) {
     for (let x = 0; x < 512; x += 64) {
-      const n = (((x * 19 + y * 11) % 18) - 9);
-      pCtx.fillStyle = `rgb(${188 + n}, ${189 + n}, ${194 + n})`;
+      const n = (((x * 19 + y * 11) % 16) - 8);
+      pCtx.fillStyle = `rgb(${88 + n}, ${93 + n}, ${112 + n})`;
       pCtx.fillRect(x + 2, y + 2, 60, 60);
-      // subtle aggregate speckle
-      pCtx.fillStyle = 'rgba(90,94,104,0.08)';
+      pCtx.fillStyle = 'rgba(20,24,42,0.16)';
       pCtx.fillRect(x + 12, y + 18, 6, 4);
       pCtx.fillRect(x + 38, y + 40, 8, 5);
     }
   }
-  // Crisp white/red platform safety coping on track edge (left side)
-  pCtx.fillStyle = '#f5f5f5';
+  pCtx.fillStyle = '#e8e8f0';
   pCtx.fillRect(0, 0, 18, 512);
-  pCtx.fillStyle = '#b42334';
+  pCtx.fillStyle = '#9f1d32';
   pCtx.fillRect(18, 0, 10, 512);
-  // Iconic bright yellow tactile strip
   pCtx.fillStyle = '#ffd12b';
   pCtx.fillRect(28, 0, 38, 512);
-  pCtx.fillStyle = '#d49d00';
+  pCtx.fillStyle = '#c48f00';
   for (let y = 6; y < 512; y += 18) {
     pCtx.fillRect(34, y, 26, 6);
     pCtx.beginPath();
     pCtx.arc(47, y + 12, 3, 0, Math.PI * 2);
     pCtx.fill();
   }
-  // Gentle reflective damp sheen patches
-  for (let i = 0; i < 4; i += 1) {
-    const gx = 160 + (i * 89) % 280;
-    const gy = 80 + (i * 127) % 360;
-    const g = pCtx.createRadialGradient(gx, gy, 8, gx, gy, 72);
-    g.addColorStop(0, 'rgba(255,255,255,0.28)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
+  // Soft warm golden light reflections cast from train windows & fairy lights onto wet platform!
+  for (let i = 0; i < 6; i += 1) {
+    const gx = 92 + (i * 59) % 290;
+    const gy = 54 + (i * 97) % 410;
+    const g = pCtx.createRadialGradient(gx, gy, 6, gx, gy, 84);
+    g.addColorStop(0, i % 2 === 0 ? 'rgba(255, 214, 112, 0.34)' : 'rgba(255, 188, 92, 0.24)');
+    g.addColorStop(1, 'rgba(255, 214, 112, 0)');
     pCtx.fillStyle = g;
     pCtx.fillRect(0, 0, 512, 512);
   }
   const platformMap = reg(platCanvas, 1, 18);
 
-  // 2) Painted blue Indian Railways ICF passenger coach livery
+  // 2) Night-illuminated blue Indian Railways coach livery (warm golden glowing windows!)
   const coachCanvas = document.createElement('canvas');
   coachCanvas.width = 512;
   coachCanvas.height = 256;
   const cCtx = coachCanvas.getContext('2d');
-  cCtx.fillStyle = '#144d96';
+  const coachEmissiveCanvas = document.createElement('canvas');
+  coachEmissiveCanvas.width = 512;
+  coachEmissiveCanvas.height = 256;
+  const ceCtx = coachEmissiveCanvas.getContext('2d');
+  ceCtx.fillStyle = '#000000';
+  ceCtx.fillRect(0, 0, 512, 256);
+
+  cCtx.fillStyle = '#0f366e';
   cCtx.fillRect(0, 0, 512, 256);
-  cCtx.fillStyle = '#2d8be0';
+  cCtx.fillStyle = '#1f64b0';
   cCtx.fillRect(0, 62, 512, 102);
-  // Crisp off-white bands
-  cCtx.fillStyle = '#faf5e8';
+  cCtx.fillStyle = '#f8f0da';
   cCtx.fillRect(0, 52, 512, 10);
   cCtx.fillRect(0, 164, 512, 11);
-  // Windows with cool sky reflection + warm interior curtains
+  // Glowing thin warm exterior coach accent stripe
+  ceCtx.fillStyle = '#664810';
+  ceCtx.fillRect(0, 54, 512, 6);
+  ceCtx.fillRect(0, 166, 512, 7);
+
   for (let i = 0; i < 6; i += 1) {
     const wx = 30 + i * 78;
-    cCtx.fillStyle = '#0d223b';
+    cCtx.fillStyle = '#081326';
     cCtx.fillRect(wx - 4, 78, 58, 66);
     const wg = cCtx.createLinearGradient(wx, 82, wx + 50, 140);
-    wg.addColorStop(0, '#ffe8a8');
-    wg.addColorStop(0.55, '#d5ecff');
-    wg.addColorStop(1, '#6899c8');
+    wg.addColorStop(0, '#fff3b8');
+    wg.addColorStop(0.55, '#ffd068');
+    wg.addColorStop(1, '#e8962e');
     cCtx.fillStyle = wg;
     cCtx.fillRect(wx, 82, 50, 58);
-    // Horizontal safety bars
-    cCtx.fillStyle = '#183f78';
+    // Matching emissive window glow so train windows truly shine at night!
+    ceCtx.fillStyle = i % 2 === 0 ? '#ffd87a' : '#ffbf58';
+    ceCtx.fillRect(wx, 82, 50, 58);
+
+    cCtx.fillStyle = '#14335c';
     cCtx.fillRect(wx, 99, 50, 4);
     cCtx.fillRect(wx, 118, 50, 4);
+    ceCtx.fillStyle = '#000000';
+    ceCtx.fillRect(wx, 99, 50, 4);
+    ceCtx.fillRect(wx, 118, 50, 4);
   }
-  // Coach number & crisp Indian Railways yellow crest
-  cCtx.fillStyle = '#ffd54a';
+  cCtx.fillStyle = '#ffe066';
   cCtx.font = 'bold 21px sans-serif';
   cCtx.fillText('GANDHAAR EXP · S-7', 148, 206);
+  ceCtx.fillStyle = '#a87d1a';
+  ceCtx.font = 'bold 21px sans-serif';
+  ceCtx.fillText('GANDHAAR EXP · S-7', 148, 206);
   cCtx.fillStyle = '#d9323f';
   cCtx.fillRect(28, 190, 88, 20);
   cCtx.fillStyle = '#fff';
   cCtx.font = 'bold 12px sans-serif';
   cCtx.fillText('RESERVED', 38, 204);
   const coachMap = reg(coachCanvas);
+  const coachEmissiveMap = reg(coachEmissiveCanvas);
 
-  // 3) Warm cream & deep maroon station building wall with arched windows
+  // 3) Evening cream & deep maroon heritage station wall with warm glowing arched windows
   const wallCanvas = document.createElement('canvas');
   wallCanvas.width = 512;
   wallCanvas.height = 512;
   const wCtx = wallCanvas.getContext('2d');
-  wCtx.fillStyle = '#f5ead6';
+  wCtx.fillStyle = '#cbbca6';
   wCtx.fillRect(0, 0, 512, 512);
-  // Deep maroon lower dado band
-  wCtx.fillStyle = '#7e1d2e';
+  wCtx.fillStyle = '#5e1424';
   wCtx.fillRect(0, 340, 512, 172);
-  wCtx.fillStyle = '#f4b930';
+  wCtx.fillStyle = '#f0b63a';
   wCtx.fillRect(0, 330, 512, 12);
-  // Painted arch windows with teal shutters
   for (let i = 0; i < 2; i += 1) {
     const ax = 82 + i * 240;
-    wCtx.fillStyle = '#1f6f6d';
+    wCtx.fillStyle = '#184b4e';
     wCtx.beginPath();
     wCtx.arc(ax + 54, 155, 54, Math.PI, 0);
     wCtx.lineTo(ax + 108, 290);
     wCtx.lineTo(ax, 290);
     wCtx.closePath();
     wCtx.fill();
-    wCtx.fillStyle = '#89c4e1';
+    // Warm interior golden light spilling from arched station windows!
+    const archGlow = wCtx.createLinearGradient(ax, 120, ax, 280);
+    archGlow.addColorStop(0, '#ffe89c');
+    archGlow.addColorStop(1, '#e89d3e');
+    wCtx.fillStyle = archGlow;
     wCtx.beginPath();
     wCtx.arc(ax + 54, 160, 42, Math.PI, 0);
     wCtx.lineTo(ax + 96, 280);
     wCtx.lineTo(ax + 12, 280);
     wCtx.closePath();
     wCtx.fill();
-    // Wooden mullions
-    wCtx.fillStyle = '#5c2c24';
+    wCtx.fillStyle = '#3d1c1e';
     wCtx.fillRect(ax + 51, 118, 6, 162);
     wCtx.fillRect(ax + 12, 210, 84, 6);
   }
@@ -351,18 +368,29 @@ export function createStationTextures() {
   fCtx.fill();
   const faceMap = reg(faceCanvas);
 
-  // 10) Bright sunny sky dome gradient (blue zenith -> soft warm golden horizon!)
+  // 10) Deep midnight-navy & royal-indigo starry night sky dome!
   const skyCanvas = document.createElement('canvas');
-  skyCanvas.width = 64;
+  skyCanvas.width = 256;
   skyCanvas.height = 512;
   const skCtx = skyCanvas.getContext('2d');
   const sg = skCtx.createLinearGradient(0, 0, 0, 512);
-  sg.addColorStop(0.0, '#4c99d4');
-  sg.addColorStop(0.45, '#8ec8eb');
-  sg.addColorStop(0.76, '#ffe0b3');
-  sg.addColorStop(1.0, '#f4b375');
+  sg.addColorStop(0.0, '#060c1b');
+  sg.addColorStop(0.38, '#0e1d3b');
+  sg.addColorStop(0.68, '#1b2d56');
+  sg.addColorStop(0.88, '#2b2852');
+  sg.addColorStop(1.0, '#4d3048');
   skCtx.fillStyle = sg;
-  skCtx.fillRect(0, 0, 64, 512);
+  skCtx.fillRect(0, 0, 256, 512);
+  // Subtle twinkling night stars
+  for (let i = 0; i < 64; i += 1) {
+    const sx = (i * 97 + 17) % 256;
+    const sy = (i * 53 + 11) % 300;
+    const sr = i % 5 === 0 ? 1.8 : 1.0;
+    skCtx.fillStyle = i % 3 === 0 ? 'rgba(255, 240, 195, 0.9)' : 'rgba(220, 234, 255, 0.72)';
+    skCtx.beginPath();
+    skCtx.arc(sx, sy, sr, 0, Math.PI * 2);
+    skCtx.fill();
+  }
   const skyMap = reg(skyCanvas);
 
   // 11) Soft steam / dust puff sprite
@@ -381,6 +409,7 @@ export function createStationTextures() {
   return {
     platformMap,
     coachMap,
+    coachEmissiveMap,
     wallMap,
     clockMap,
     signMap,

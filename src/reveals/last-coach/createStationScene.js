@@ -11,46 +11,58 @@ import { createHumanNPC } from './createHumanBuilder';
  */
 export function createStationScene(textures, quality = 'high') {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x8ec8eb);
-  scene.fog = new THREE.FogExp2(0xd8e2ec, 0.0085);
+  scene.background = new THREE.Color(0x0b1428);
+  scene.fog = new THREE.FogExp2(0x142240, 0.0095);
 
-  // Sky dome gradient (crisp blue sky blending into soft golden horizon!)
+  // Starry midnight-navy sky dome
   const skyDome = new THREE.Mesh(
     new THREE.SphereGeometry(140, 20, 16),
     new THREE.MeshBasicMaterial({ map: textures.skyMap, side: THREE.BackSide, fog: false })
   );
   scene.add(skyDome);
 
-  // Balanced daylight + cool sky hemisphere fill so shadows read soft & natural!
-  const hemi = new THREE.HemisphereLight(0xdff2ff, 0x9c8276, 1.35);
+  // Rich night-time festive lighting — keeps Simran, crew & obstacles warmly lit & crystal clear!
+  const hemi = new THREE.HemisphereLight(0x88b4f0, 0x8f5b34, 1.45);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff1cf, 2.05);
-  sun.position.set(-16, 26, -10);
+  // Warm golden overhead fairy-light key light casting soft shadows
+  const keyLight = new THREE.DirectionalLight(0xffdfb0, 1.85);
+  keyLight.position.set(-12, 22, -6);
   if (quality === 'high') {
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.bias = -0.0005;
-    sun.shadow.camera.near = 4;
-    sun.shadow.camera.far = 75;
-    sun.shadow.camera.left = -16;
-    sun.shadow.camera.right = 16;
-    sun.shadow.camera.top = 18;
-    sun.shadow.camera.bottom = -18;
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.camera.near = 4;
+    keyLight.shadow.camera.far = 75;
+    keyLight.shadow.camera.left = -16;
+    keyLight.shadow.camera.right = 16;
+    keyLight.shadow.camera.top = 18;
+    keyLight.shadow.camera.bottom = -18;
   }
-  scene.add(sun);
+  scene.add(keyLight);
 
-  const fill = new THREE.DirectionalLight(0xbbe0ff, 0.65);
-  fill.position.set(14, 10, 12);
-  scene.add(fill);
+  // Gentle cool moonlight rim & warm front fill so characters NEVER read as dark silhouettes!
+  const moonRim = new THREE.DirectionalLight(0x9bc4ff, 0.72);
+  moonRim.position.set(14, 12, 14);
+  scene.add(moonRim);
 
-  // Subtle glowing afternoon sun high on the left horizon
-  const sunDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(7.5, 24),
-    new THREE.MeshBasicMaterial({ color: 0xfff5cb, fog: false })
+  const playerFill = new THREE.PointLight(0xffdfa0, 2.2, 24);
+  playerFill.position.set(0, 4.2, 4.2);
+  scene.add(playerFill);
+
+  // Soft glowing full moon over the distant tracks
+  const moonDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(6.8, 28),
+    new THREE.MeshBasicMaterial({ color: 0xfff5d4, fog: false })
   );
-  sunDisc.position.set(-12, 16, -112);
-  scene.add(sunDisc);
+  moonDisc.position.set(-12, 16, -112);
+  scene.add(moonDisc);
+  const moonHalo = new THREE.Mesh(
+    new THREE.CircleGeometry(12.5, 28),
+    new THREE.MeshBasicMaterial({ color: 0x9fc2ff, transparent: true, opacity: 0.16, fog: false })
+  );
+  moonHalo.position.set(-12, 16, -113);
+  scene.add(moonHalo);
 
   // Natural grey concrete platform flooring + yellow tactile strip
   const platform = new THREE.Mesh(
@@ -93,13 +105,16 @@ export function createStationScene(textures, quality = 'high') {
   // Repeating colourful canopy bays, plants, dustbins, chai counters & background passengers!
   const loopProps = new THREE.Group();
   const fans = [];
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x7e1d2e, roughness: 0.46, metalness: 0.28 });
-  const pillarBaseMat = new THREE.MeshStandardMaterial({ color: 0xf4ead4, roughness: 0.72 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x2d6678, roughness: 0.56, metalness: 0.22, side: THREE.DoubleSide });
-  const marigold1 = new THREE.MeshStandardMaterial({ color: 0xff8c1a, roughness: 0.78 });
-  const marigold2 = new THREE.MeshStandardMaterial({ color: 0xffcb2e, roughness: 0.78 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2d9c52, roughness: 0.75 });
-  const potMat = new THREE.MeshStandardMaterial({ color: 0xc45e3b, roughness: 0.82 });
+  const fairyBulbs = [];
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x6b182a, roughness: 0.44, metalness: 0.28 });
+  const pillarBaseMat = new THREE.MeshStandardMaterial({ color: 0xd9cbb6, roughness: 0.68 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e354d, roughness: 0.56, metalness: 0.24, side: THREE.DoubleSide });
+  const marigold1 = new THREE.MeshStandardMaterial({ color: 0xff9420, roughness: 0.72, emissive: 0x4f2600, emissiveIntensity: 0.35 });
+  const marigold2 = new THREE.MeshStandardMaterial({ color: 0xffcb2e, roughness: 0.72, emissive: 0x4f3a00, emissiveIntensity: 0.35 });
+  const bulbWarmMat = new THREE.MeshBasicMaterial({ color: 0xffe494 });
+  const bulbGoldMat = new THREE.MeshBasicMaterial({ color: 0xffc64d });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x268246, roughness: 0.75 });
+  const potMat = new THREE.MeshStandardMaterial({ color: 0xab4f32, roughness: 0.82 });
   const crowdColors = [0xff5fa2, 0x228be6, 0x12b886, 0xfab005, 0xae3ec9, 0xf76707];
 
   const baySpacing = 14;
@@ -107,7 +122,7 @@ export function createStationScene(textures, quality = 'high') {
     const bay = new THREE.Group();
     bay.position.z = 8 - i * baySpacing;
 
-    // Cream-and-maroon painted steel pillars
+    // Cream-and-maroon painted steel pillars wrapped with warm spiraling FAIRY LIGHTS!
     [-3.75, 3.85].forEach((px) => {
       const base = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.3, 0.46), pillarBaseMat);
       base.position.set(px, 0.65, 0);
@@ -117,6 +132,18 @@ export function createStationScene(textures, quality = 'high') {
       col.position.set(px, 3.75, 0);
       col.castShadow = true;
       bay.add(col);
+      // Warm fairy lights spiraled up the pillar
+      for (let f = 0; f < 10; f += 1) {
+        const ang = f * 1.15;
+        const fy = 1.45 + f * 0.44;
+        const b = new THREE.Mesh(
+          new THREE.SphereGeometry(0.068, 6, 6),
+          f % 2 === 0 ? bulbWarmMat : bulbGoldMat
+        );
+        b.position.set(px + Math.cos(ang) * 0.23, fy, Math.sin(ang) * 0.23);
+        bay.add(b);
+        fairyBulbs.push(b);
+      }
     });
 
     // Overhead beam + slate-teal canopy roof leaving generous blue sky visible!
@@ -147,7 +174,7 @@ export function createStationScene(textures, quality = 'high') {
     bay.add(fanPivot);
     fans.push(fanPivot);
 
-    // Festive marigold garland
+    // Festive marigold garland + draped warm golden FAIRY-LIGHT SWAG overhead!
     for (let m = 0; m < 11; m += 1) {
       const frac = m / 10;
       const mx = -3.4 + frac * 6.9;
@@ -158,6 +185,28 @@ export function createStationScene(textures, quality = 'high') {
       );
       flower.position.set(mx, my, 0.2);
       bay.add(flower);
+
+      // Glowing golden fairy bulb nestled along the draped swag
+      const fb = new THREE.Mesh(new THREE.SphereGeometry(0.078, 6, 6), m % 2 === 0 ? bulbWarmMat : bulbGoldMat);
+      fb.position.set(mx, my - 0.16, 0.3);
+      bay.add(fb);
+      fairyBulbs.push(fb);
+    }
+
+    // Longitudinal fairy-light string running down the platform canopy length!
+    for (let l = 0; l < 6; l += 1) {
+      const lz = -1.2 - l * 2.2;
+      const lb = new THREE.Mesh(new THREE.SphereGeometry(0.072, 6, 6), bulbWarmMat);
+      lb.position.set(-0.2 + Math.sin(l * 0.9) * 0.15, 5.6 - Math.sin((l / 5) * Math.PI) * 0.35, lz);
+      bay.add(lb);
+      fairyBulbs.push(lb);
+    }
+
+    // Soft warm canopy glow point light every 2nd bay (keeps night scene magical & mobile-friendly!)
+    if (i % 2 === 0) {
+      const bayLight = new THREE.PointLight(0xffcf7a, quality === 'high' ? 2.4 : 1.8, 16);
+      bayLight.position.set(0.2, 4.9, -4);
+      bay.add(bayLight);
     }
 
     // Lush green potted plant beside right pillar
@@ -210,7 +259,7 @@ export function createStationScene(textures, quality = 'high') {
     pax.rotation.y = Math.PI * 0.5; // naturally facing the approaching train!
     bay.add(pax);
 
-    // Yellow-maroon Platform 3 railway sign
+    // Yellow-maroon Platform 3 railway sign bordered by glowing fairy bulbs!
     if (i % 2 === 0) {
       const board = new THREE.Mesh(
         new THREE.BoxGeometry(3.4, 0.85, 0.12),
@@ -218,6 +267,13 @@ export function createStationScene(textures, quality = 'high') {
       );
       board.position.set(0.15, 5.0, 0.32);
       bay.add(board);
+      [-1.55, -0.78, 0, 0.78, 1.55].forEach((bx) => {
+        const sb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), bulbWarmMat);
+        sb.position.set(0.15 + bx, 5.45, 0.42);
+        const sb2 = sb.clone();
+        sb2.position.y = 4.55;
+        bay.add(sb, sb2);
+      });
     }
 
     // Vintage hanging railway clock
@@ -235,16 +291,19 @@ export function createStationScene(textures, quality = 'high') {
   }
   scene.add(loopProps);
 
-  // ---------- PROMINENT PAINTED-METAL BLUE INDIAN PASSENGER TRAIN ----------
+  // ---------- ILLUMINATED NIGHT-TIME BLUE INDIAN PASSENGER TRAIN ----------
   const trainGroup = new THREE.Group();
   trainGroup.position.set(TRACK_X, -0.25, -4);
   const coachLen = 11.4;
   const coachMat = new THREE.MeshStandardMaterial({
     map: textures.coachMap,
-    roughness: 0.32,
-    metalness: 0.28,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: textures.coachEmissiveMap,
+    emissiveIntensity: 1.05,
+    roughness: 0.34,
+    metalness: 0.32,
   });
-  const roofCoachMat = new THREE.MeshStandardMaterial({ color: 0x45607c, roughness: 0.58, metalness: 0.22 });
+  const roofCoachMat = new THREE.MeshStandardMaterial({ color: 0x263a52, roughness: 0.56, metalness: 0.28 });
 
   for (let c = 0; c < 4; c += 1) {
     const coach = new THREE.Group();
@@ -272,11 +331,24 @@ export function createStationScene(textures, quality = 'high') {
 
   const doorwayGlow = new THREE.Mesh(
     new THREE.PlaneGeometry(1.18, 2.38),
-    new THREE.MeshBasicMaterial({ color: 0xfff0b8 })
+    new THREE.MeshBasicMaterial({ color: 0xfff3c4 })
   );
   doorwayGlow.position.set(1.44, 1.48, 0.9);
   doorwayGlow.rotation.y = Math.PI / 2;
   lastCoach.add(doorwayGlow);
+
+  // Warm coach doorway spill light illuminating the rescue & Simran at night!
+  const doorwaySpill = new THREE.PointLight(0xffd880, 4.2, 13);
+  doorwaySpill.position.set(2.35, 2.0, 0.9);
+  lastCoach.add(doorwaySpill);
+
+  // Exterior warm train marker lamp + headlight glow on rear face
+  const rearLamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffd166 })
+  );
+  rearLamp.position.set(1.45, 3.15, 3.2);
+  lastCoach.add(rearLamp);
 
   const barMat = new THREE.MeshStandardMaterial({ color: 0xffd13b, metalness: 0.7, roughness: 0.22 });
   [0.32, 1.48].forEach((bz) => {
@@ -328,12 +400,12 @@ export function createStationScene(textures, quality = 'high') {
     scene.add(sp);
   }
 
-  // Smooth stage atmospheric tint (bright daylight -> lively chai afternoon -> warm sunset finale!)
+  // Magical night-time atmospheric fog tint across all 4 stages (always midnight-festive!)
   const stageFogColors = {
-    1: new THREE.Color(0xd8e6f0),
-    2: new THREE.Color(0xefe2cc),
-    3: new THREE.Color(0xf0d6be),
-    4: new THREE.Color(0xf2b98c),
+    1: new THREE.Color(0x132240),
+    2: new THREE.Color(0x1e2042),
+    3: new THREE.Color(0x231c3f),
+    4: new THREE.Color(0x2a1b3b),
   };
 
   const updateEnvironment = (t, dt, speed, finaleProgress = 0, stageId = 1) => {
@@ -344,7 +416,14 @@ export function createStationScene(textures, quality = 'high') {
     });
     textures.platformMap.offset.y -= scroll * 0.1;
 
-    // Gentle mood tinting across the 4 stages without turning monochromatic
+    // Subtle twinkling sparkle on selected fairy lights
+    fairyBulbs.forEach((b, idx) => {
+      if (idx % 3 === 0) {
+        const s = 0.85 + Math.sin(t * 5.2 + idx * 1.7) * 0.25;
+        b.scale.setScalar(s);
+      }
+    });
+
     const targetFog = stageFogColors[stageId] || stageFogColors[1];
     scene.fog.color.lerp(targetFog, Math.min(1, dt * 1.4));
 
