@@ -3,6 +3,7 @@ import Layout from './components/Layout';
 import EventsPage from './pages/events/EventsPage';
 import EventDetailPage from './pages/events/EventDetailPage';
 import Schedule from './pages/schedule/Schedule';
+import MissingReelsExperience from './themes/missing-reels/MissingReelsExperience';
 import LastCoachGame from './reveals/last-coach/LastCoachGame';
 import { CinemaHudControls } from './components/ProjectorBeamChoreo';
 import { CinemaControlsProvider, useCinemaControls } from './pages/CinemaControlsContext';
@@ -232,6 +233,8 @@ function GandhaarShell() {
             onOpenEvent={openEvent}
           />
         );
+      case 'themes':
+        return <MissingReelsExperience />;
       case 'schedule':
         return <Schedule onNavigate={handleScheduleNavigate} />;
       case 'star-lineup':
