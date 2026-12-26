@@ -3,7 +3,7 @@ import Layout from './components/Layout';
 import EventsPage from './pages/events/EventsPage';
 import EventDetailPage from './pages/events/EventDetailPage';
 import Schedule from './pages/schedule/Schedule';
-import BubblyGame from './reveals/bubbly/Game';
+import PoppyGame from './reveals/poppy/PoppyGame';
 import { CinemaHudControls } from './components/ProjectorBeamChoreo';
 import { CinemaControlsProvider, useCinemaControls } from './pages/CinemaControlsContext';
 import { NAV_ITEMS } from './assets/data/navItems';
@@ -235,7 +235,7 @@ function GandhaarShell() {
       case 'schedule':
         return <Schedule onNavigate={handleScheduleNavigate} />;
       case 'star-lineup':
-        return <BubblyGame inline />;
+        return <PoppyGame inline />;
       default:
         return null;
     }
