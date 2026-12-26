@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUp,
   BatteryLow,
   Download,
   PhoneCall,
@@ -8,6 +9,7 @@ import {
   Shield,
   SkipForward,
   SlidersHorizontal,
+  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -16,13 +18,13 @@ import { useCinemaControls } from '../../pages/CinemaControlsContext';
 import { LastCoachEngine } from './LastCoachEngine';
 import DepartureBoard from './DepartureBoard';
 import { createLastCoachSound } from './sound';
-import { DEFAULT_STAR, GRAB_HOLD_MS, STAGES, STORAGE_KEY } from './config';
+import { DEFAULT_STAR, STAGES, STORAGE_KEY } from './config';
 import { downloadPoster, sharePoster } from './posterGenerator';
 import './lastCoach.css';
 
 /**
- * LAST COACH TO GANDHAAR — 3D Bollywood railway-platform runner & Star Reveal.
- * Accepts `star: { name, role, photo }` or legacy props (`revealSrc`, `starName`, `starRole`).
+ * LAST COACH TO GANDHAAR — Colourful 3D Indian railway runner & Star Reveal.
+ * Fast, exciting single-swipe-up train grab finale!
  */
 export default function LastCoachGame({
   star: starProp,
@@ -54,65 +56,61 @@ export default function LastCoachGame({
   const [webglFallback, setWebglFallback] = useState(false);
 
   const [progress, setProgress] = useState(0);
+  const [distanceM, setDistanceM] = useState(672);
+  const [speedLines, setSpeedLines] = useState(false);
+  const [collected, setCollected] = useState(0);
   const [stage, setStage] = useState(STAGES[0]);
   const [toast, setToast] = useState(null);
   const [powerupBanner, setPowerupBanner] = useState(null);
   const [hasShield, setHasShield] = useState(false);
-  const [storyBeat, setStoryBeat] = useState(null); // mom_call | group_chat | aunty_marks | battery_dori
+  const [storyBeat, setStoryBeat] = useState(null);
   const [batteryLow, setBatteryLow] = useState(false);
   const [showSwipeHint, setShowSwipeHint] = useState(true);
 
-  // Hand-grab finale state
-  const [grabPct, setGrabPct] = useState(0);
-  const [holding, setHolding] = useState(false);
-  const [grabSlipMsg, setGrabSlipMsg] = useState('');
-  const [handsLocked, setHandsLocked] = useState(false);
+  // Quick swipe-up finale state
+  const [grabbed, setGrabbed] = useState(false);
   const [flash, setFlash] = useState(false);
   const [shareStatus, setShareStatus] = useState('');
 
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const touchStartRef = useRef(null);
-  const holdingRef = useRef(false);
-  const grabRef = useRef(0);
-  const grabRafRef = useRef(0);
-  const lockedRef = useRef(false);
+  const grabbedRef = useRef(false);
   const beatTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const autoGrabTimerRef = useRef(null);
 
-  const showToast = useCallback((text, color = '#ffd152') => {
+  const showToast = useCallback((text, color = '#ffe066') => {
     setToast({ id: Date.now(), text, color });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 1500);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 1400);
   }, []);
 
-  const showStoryBeat = useCallback((beatId, ms = 4200) => {
+  const showStoryBeat = useCallback((beatId, ms = 3800) => {
     setStoryBeat(beatId);
     if (beatId === 'battery_dori') setBatteryLow(true);
     if (beatTimerRef.current) window.clearTimeout(beatTimerRef.current);
     beatTimerRef.current = window.setTimeout(() => setStoryBeat(null), ms);
   }, []);
 
-  // Sync mute state with global Gandhaar Audio toggle
   useEffect(() => {
     sound?.setMuted(isAudioMuted);
   }, [isAudioMuted, sound]);
 
-  // Dispose sound & timers on unmount
   useEffect(
     () => () => {
       if (beatTimerRef.current) window.clearTimeout(beatTimerRef.current);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (autoGrabTimerRef.current) window.clearTimeout(autoGrabTimerRef.current);
       sound?.close();
     },
     [sound]
   );
 
-  // Brief intro line sequence
   useEffect(() => {
     if (phase !== 'intro') return undefined;
-    const t1 = window.setTimeout(() => setIntroBeat(1), 1250);
-    const t2 = window.setTimeout(() => setIntroBeat(2), 2450);
+    const t1 = window.setTimeout(() => setIntroBeat(1), 1200);
+    const t2 = window.setTimeout(() => setIntroBeat(2), 2350);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
@@ -128,20 +126,28 @@ export default function LastCoachGame({
       canvas,
       sound,
       {
-        onProgress: (p) => setProgress(p),
+        onProgress: (p, remM, boosted) => {
+          setProgress(p);
+          setDistanceM(remM);
+          setSpeedLines(Boolean(boosted));
+        },
+        onCollect: (n) => setCollected(n),
         onStageChange: (st) => {
           setStage(st);
-          showToast(st.name, '#ffe285');
+          showToast(st.name, '#ffe275');
         },
         onPowerup: (kind, info) => {
           setPowerupBanner({ kind, label: info.label, color: info.color });
-          window.setTimeout(() => setPowerupBanner(null), Math.min(2600, info.duration * 750));
+          window.setTimeout(() => setPowerupBanner(null), Math.min(2400, info.duration * 750));
         },
         onShieldChange: (val) => setHasShield(val),
         onToast: (txt, color) => showToast(txt, color),
         onStoryBeat: (id) => showStoryBeat(id),
         onReachFinale: () => {
           setStoryBeat(null);
+          setSpeedLines(false);
+          grabbedRef.current = false;
+          setGrabbed(false);
           setPhase('grab');
         },
         onWebGLFallback: () => setWebglFallback(true),
@@ -159,7 +165,6 @@ export default function LastCoachGame({
     };
   }, [quality, showStoryBeat, showToast, sound]);
 
-  // Hide swipe tutorial once user starts moving
   const dismissHint = () => {
     if (showSwipeHint) setShowSwipeHint(false);
   };
@@ -170,7 +175,10 @@ export default function LastCoachGame({
     setStoryBeat(null);
     setBatteryLow(false);
     setHasShield(false);
+    setCollected(0);
     setProgress(0);
+    setDistanceM(672);
+    setSpeedLines(false);
     setStage(STAGES[0]);
     setShowSwipeHint(true);
     setPhase('running');
@@ -181,11 +189,9 @@ export default function LastCoachGame({
     sound?.unlock();
     sound?.button();
     setStoryBeat(null);
-    setGrabPct(0);
-    grabRef.current = 0;
-    lockedRef.current = false;
-    setHandsLocked(false);
-    setGrabSlipMsg('');
+    setSpeedLines(false);
+    grabbedRef.current = false;
+    setGrabbed(false);
     setPhase('grab');
     engineRef.current?.setMode('finale');
   };
@@ -193,22 +199,66 @@ export default function LastCoachGame({
   const handleReplay = () => {
     sound?.unlock();
     sound?.button();
-    setGrabPct(0);
-    grabRef.current = 0;
-    lockedRef.current = false;
-    setHandsLocked(false);
-    setGrabSlipMsg('');
+    if (autoGrabTimerRef.current) window.clearTimeout(autoGrabTimerRef.current);
+    grabbedRef.current = false;
+    setGrabbed(false);
     setShareStatus('');
     setIntroBeat(0);
     setPhase('intro');
     engineRef.current?.setMode('intro');
   };
 
-  // Keyboard controls for accessibility & desktop
+  // Instant, thrilling SINGLE SWIPE UP train grab!
+  const triggerQuickGrab = useCallback(() => {
+    if (grabbedRef.current) return;
+    grabbedRef.current = true;
+    if (autoGrabTimerRef.current) window.clearTimeout(autoGrabTimerRef.current);
+    sound?.unlock();
+    setGrabbed(true);
+    engineRef.current?.setMode('leaped');
+
+    // Quick cinematic leap -> immediate Star Reveal -> quick selfie flash -> Poster!
+    window.setTimeout(() => {
+      engineRef.current?.setMode('revealed');
+      setPhase('reveal');
+      window.setTimeout(() => {
+        setFlash(true);
+        sound?.cameraFlash();
+        window.setTimeout(() => setFlash(false), 300);
+        setPhase('poster');
+        try {
+          window.localStorage.setItem(STORAGE_KEY, '1');
+        } catch {
+          // ignore
+        }
+        onComplete?.();
+      }, 3000);
+    }, 1050);
+  }, [onComplete, sound]);
+
+  // Automatic gentle grab fallback after ~3s so no one ever gets stuck!
   useEffect(() => {
-    if (phase !== 'running') return undefined;
+    if (phase !== 'grab' || grabbed) return undefined;
+    autoGrabTimerRef.current = window.setTimeout(() => {
+      triggerQuickGrab();
+    }, 3100);
+    return () => {
+      if (autoGrabTimerRef.current) window.clearTimeout(autoGrabTimerRef.current);
+    };
+  }, [grabbed, phase, triggerQuickGrab]);
+
+  // Keyboard controls (both running AND finale quick swipe!)
+  useEffect(() => {
     const onKey = (e) => {
       const k = e.key.toLowerCase();
+      if (phase === 'grab' && !grabbedRef.current) {
+        if (k === 'arrowup' || k === 'w' || k === ' ' || k === 'enter') {
+          e.preventDefault();
+          triggerQuickGrab();
+        }
+        return;
+      }
+      if (phase !== 'running') return;
       if (k === 'arrowleft' || k === 'a') {
         e.preventDefault();
         dismissHint();
@@ -233,16 +283,22 @@ export default function LastCoachGame({
 
   // Responsive touch/pointer swipe detection
   const onPointerDown = (e) => {
-    if (phase !== 'running') return;
+    if (phase !== 'running' && phase !== 'grab') return;
     sound?.unlock();
     touchStartRef.current = { x: e.clientX, y: e.clientY, done: false };
   };
   const onPointerMove = (e) => {
-    if (phase !== 'running' || !touchStartRef.current || touchStartRef.current.done) return;
+    if (!touchStartRef.current || touchStartRef.current.done) return;
     const dx = e.clientX - touchStartRef.current.x;
     const dy = e.clientY - touchStartRef.current.y;
-    if (Math.hypot(dx, dy) < 28) return;
+    if (Math.hypot(dx, dy) < 26) return;
     touchStartRef.current.done = true;
+
+    if (phase === 'grab') {
+      if (dy < -18) triggerQuickGrab();
+      return;
+    }
+    if (phase !== 'running') return;
     dismissHint();
     if (Math.abs(dx) > Math.abs(dy)) {
       if (dx < 0) engineRef.current?.moveLeft();
@@ -257,102 +313,6 @@ export default function LastCoachGame({
     touchStartRef.current = null;
   };
 
-  // Interactive Hold-to-Grab Train Finale loop
-  const completeHandLock = useCallback(() => {
-    if (lockedRef.current) return;
-    lockedRef.current = true;
-    holdingRef.current = false;
-    setHolding(false);
-    setHandsLocked(true);
-    setGrabPct(100);
-    sound?.handsLock();
-    engineRef.current?.setMode('revealed');
-
-    window.setTimeout(() => {
-      setPhase('reveal');
-      window.setTimeout(() => {
-        setFlash(true);
-        sound?.cameraFlash();
-        window.setTimeout(() => setFlash(false), 320);
-        setPhase('poster');
-        try {
-          window.localStorage.setItem(STORAGE_KEY, '1');
-        } catch {
-          // ignore
-        }
-        onComplete?.();
-      }, 3400);
-    }, 1100);
-  }, [onComplete, sound]);
-
-  useEffect(() => {
-    if (phase !== 'grab') return undefined;
-    let last = performance.now();
-    const loop = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      if (lockedRef.current) return;
-      if (holdingRef.current) {
-        // Dramatic micro-slip sensation right around 35–42%!
-        const rate = grabRef.current > 0.34 && grabRef.current < 0.43 ? 0.65 : 1.0;
-        grabRef.current = Math.min(1, grabRef.current + ((dt * 1000) / GRAB_HOLD_MS) * rate);
-        sound?.updateTension(grabRef.current);
-        engineRef.current?.setGrabProgress(grabRef.current);
-        setGrabPct(Math.round(grabRef.current * 100));
-        if (grabRef.current >= 1) {
-          completeHandLock();
-          return;
-        }
-      } else if (grabRef.current > 0) {
-        grabRef.current = Math.max(0, grabRef.current - dt * 0.45);
-        engineRef.current?.setGrabProgress(grabRef.current);
-        setGrabPct(Math.round(grabRef.current * 100));
-      }
-      grabRafRef.current = window.requestAnimationFrame(loop);
-    };
-    grabRafRef.current = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(grabRafRef.current);
-  }, [completeHandLock, phase, sound]);
-
-  const startGrabHold = () => {
-    if (lockedRef.current) return;
-    sound?.unlock();
-    setGrabSlipMsg('');
-    holdingRef.current = true;
-    setHolding(true);
-    sound?.startTension();
-  };
-  const endGrabHold = () => {
-    if (!holdingRef.current || lockedRef.current) return;
-    holdingRef.current = false;
-    setHolding(false);
-    sound?.handSlip();
-    setGrabSlipMsg('Almost! Fingers slipped — keep holding!');
-  };
-
-  // Space / Enter hold during grab finale
-  useEffect(() => {
-    if (phase !== 'grab') return undefined;
-    const dn = (e) => {
-      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-        e.preventDefault();
-        startGrabHold();
-      }
-    };
-    const up = (e) => {
-      if (e.key === ' ' || e.key === 'Enter') {
-        e.preventDefault();
-        endGrabHold();
-      }
-    };
-    window.addEventListener('keydown', dn);
-    window.addEventListener('keyup', up);
-    return () => {
-      window.removeEventListener('keydown', dn);
-      window.removeEventListener('keyup', up);
-    };
-  });
-
   const handleDownloadPoster = async () => {
     sound?.button();
     await downloadPoster({ starName: star.name, starRole: star.role, starPhoto: star.photo });
@@ -365,8 +325,6 @@ export default function LastCoachGame({
     window.setTimeout(() => setShareStatus(''), 2200);
   };
 
-  const gapPx = Math.max(0, 118 - grabPct * 1.18); // hands physically close together!
-
   return (
     <div
       className={`lc-root${inline ? ' is-inline' : ''} phase-${phase}`}
@@ -375,7 +333,6 @@ export default function LastCoachGame({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
-      {/* Live 3D Indian railway station canvas */}
       <canvas ref={canvasRef} className={`lc-canvas${webglFallback ? ' is-hidden' : ''}`} />
       {webglFallback && (
         <div className="lc-fallback-bg" aria-hidden="true">
@@ -383,11 +340,12 @@ export default function LastCoachGame({
         </div>
       )}
 
-      {/* Golden film vignette & camera flash */}
-      <div className="lc-vignette" aria-hidden="true" />
+      {/* Energetic anime/game speed lines during Cutting Chai boost */}
+      {speedLines && phase === 'running' && <div className="lc-speed-lines" aria-hidden="true" />}
+
       {flash && <div className="lc-flash" aria-hidden="true" />}
 
-      {/* Compact cinema controls (reuses Gandhaar Audio toggle!) */}
+      {/* Compact colourful game controls (reuses Gandhaar Audio toggle!) */}
       <div className="lc-top-controls">
         <button
           type="button"
@@ -430,7 +388,7 @@ export default function LastCoachGame({
           <p className="lc-subtitle">One girl. One train. Zero time management.</p>
           <div className="lc-intro-quote" aria-live="polite">
             {introBeat === 0 && '“Bas five minutes aur sone wali thi...”'}
-            {introBeat === 1 && 'Wait — one jhumka missing & sneakers under lehenga?!'}
+            {introBeat === 1 && 'One jhumka missing & white sneakers under lehenga!'}
             {introBeat >= 2 && '“OH NO. PLATFORM 3! THE TRAIN IS LEAVING!”'}
           </div>
           <button type="button" className="lc-btn lc-btn-gold lc-btn-hero" onClick={handleStartRun}>
@@ -439,18 +397,22 @@ export default function LastCoachGame({
         </div>
       )}
 
-      {/* ---------- RUNNING HUD & STORY BEATS ---------- */}
+      {/* ---------- COLOURFUL GAME HUD ---------- */}
       {phase === 'running' && (
         <>
           <div className="lc-run-hud">
             <div className="lc-stage-pill">{stage.badge}</div>
+            <div className="lc-dist-pill">{distanceM}m</div>
             <div className="lc-progress-bar" role="progressbar" aria-label="Distance to last coach" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
               <div style={{ width: `${Math.round(progress * 100)}%` }} />
             </div>
+            <div className="lc-score-pill" title="Power-ups collected">
+              <Sparkles size={12} />
+              <span>{collected}</span>
+            </div>
             {hasShield && (
-              <div className="lc-shield-badge" title="Safety Pin wardrobe protection active">
+              <div className="lc-shield-badge" title="Safety Pin shield active">
                 <Shield size={13} />
-                <span>Pin</span>
               </div>
             )}
             {batteryLow && (
@@ -480,14 +442,8 @@ export default function LastCoachGame({
             </div>
           )}
 
-          {/* Story Interruption: Mom Calling */}
           {storyBeat === 'mom_call' && (
-            <button
-              type="button"
-              className="lc-call-card"
-              onClick={() => setStoryBeat(null)}
-              aria-label="Swipe or tap to dismiss Mom calling"
-            >
+            <button type="button" className="lc-call-card" onClick={() => setStoryBeat(null)}>
               <PhoneCall size={18} />
               <div>
                 <strong>MOM CALLING ❤️</strong>
@@ -496,7 +452,6 @@ export default function LastCoachGame({
             </button>
           )}
 
-          {/* Story Interruption: Group Chat (original non-WhatsApp style) */}
           {storyBeat === 'group_chat' && (
             <div className="lc-chat-toast" role="status">
               <strong>GANDHAAR GANG 💃</strong>
@@ -504,7 +459,6 @@ export default function LastCoachGame({
             </div>
           )}
 
-          {/* Story Interruption: Aunty Marks Question */}
           {storyBeat === 'aunty_marks' && (
             <div className="lc-aunty-bubble" role="status">
               <strong>&ldquo;Arey beta! Ruko zara! Marks kitne aaye?&rdquo;</strong>
@@ -512,67 +466,68 @@ export default function LastCoachGame({
             </div>
           )}
 
-          {/* Story Interruption: 1% Battery + Lehenga Dori */}
           {storyBeat === 'battery_dori' && (
             <div className="lc-dori-alert" role="status">
               <strong>BATTERY: 1% · LEHENGA DORI LOOSE!</strong>
-              <span>Grab a safety pin &amp; catch the train!</span>
+              <span>Grab a safety pin &amp; catch the last coach!</span>
             </div>
           )}
         </>
       )}
 
-      {/* ---------- INTERACTIVE HOLD-TO-GRAB FINALE ---------- */}
+      {/* ---------- QUICK, EXCITING SINGLE SWIPE-UP FINALE ---------- */}
       {phase === 'grab' && (
         <div className="lc-grab-overlay">
+          {grabbed && (
+            <div className="lc-marigold-burst" aria-hidden="true">
+              {Array.from({ length: 22 }, (_, i) => (
+                <span
+                  key={i}
+                  style={{
+                    left: `${(i * 19 + 6) % 96}%`,
+                    top: `${28 + (i % 5) * 12}%`,
+                    background: i % 2 === 0 ? '#ff9f1c' : '#ffd84d',
+                    animationDelay: `${(i % 6) * 0.04}s`,
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
           <div className="lc-grab-heading">
-            <strong>{handsLocked ? 'CAUGHT IT!!' : 'HOLD TO REACH THE LAST COACH!'}</strong>
-            <span>{grabSlipMsg || 'Stretch closer — don’t let go!'}</span>
+            <strong>{grabbed ? 'MADE IT! 🚂' : 'QUICK! SWIPE UP!'}</strong>
+            <span>
+              {grabbed
+                ? 'Catching her breath... the star is stepping out!'
+                : 'One leap onto the last coach!'}
+            </span>
           </div>
 
-          {/* Visual hand-connection silhouette closing dynamically as you hold */}
-          <div className={`lc-hands-scene${handsLocked ? ' is-locked' : ''}`} aria-hidden="true">
-            <div className="lc-hand lc-hand-star" style={{ transform: `translateX(${-gapPx * 0.48}px)` }}>
-              <span>TRAIN HAND</span>
-            </div>
-            <div className="lc-hand lc-hand-meher" style={{ transform: `translateX(${gapPx * 0.48}px)` }}>
-              <span>MEHER</span>
-            </div>
-            {handsLocked && <div className="lc-hand-spark">✦</div>}
-          </div>
-
-          <button
-            type="button"
-            className={`lc-hold-btn${holding ? ' is-active' : ''}`}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              startGrabHold();
-            }}
-            onPointerUp={(e) => {
-              e.stopPropagation();
-              endGrabHold();
-            }}
-            onPointerCancel={endGrabHold}
-            onPointerLeave={endGrabHold}
-          >
-            <div className="lc-hold-fill" style={{ width: `${grabPct}%` }} />
-            <span>{handsLocked ? 'LOCKED!' : `HOLD · ${grabPct}%`}</span>
-          </button>
+          {!grabbed && (
+            <button
+              type="button"
+              className="lc-swipe-up-btn"
+              onClick={triggerQuickGrab}
+              aria-label="Swipe up or tap to leap onto the last coach"
+            >
+              <ArrowUp size={26} />
+              <span>SWIPE UP!</span>
+            </button>
+          )}
         </div>
       )}
 
-      {/* ---------- STAR REVEAL (MECHANICAL DEPARTURE BOARD) ---------- */}
+      {/* ---------- IMMEDIATE STAR REVEAL (MECHANICAL DEPARTURE BOARD) ---------- */}
       {phase === 'reveal' && (
         <div className="lc-reveal-overlay">
           <div className="lc-marigold-rain" aria-hidden="true">
-            {Array.from({ length: 24 }, (_, i) => (
+            {Array.from({ length: 26 }, (_, i) => (
               <span
                 key={i}
                 style={{
                   left: `${(i * 23 + 4) % 98}%`,
-                  animationDelay: `${(i % 8) * 0.25}s`,
-                  background: i % 2 === 0 ? '#ff9f1c' : '#ffd152',
+                  animationDelay: `${(i % 8) * 0.22}s`,
+                  background: i % 3 === 0 ? '#ff5fa2' : i % 2 === 0 ? '#ff9f1c' : '#ffd84d',
                 }}
               />
             ))}
@@ -593,7 +548,7 @@ export default function LastCoachGame({
         </div>
       )}
 
-      {/* ---------- FINAL SELFIE & SHAREABLE POSTER ---------- */}
+      {/* ---------- COLOURFUL FINAL SELFIE & POSTER ---------- */}
       {phase === 'poster' && (
         <div className="lc-poster-overlay">
           <div className="lc-poster-card">

@@ -6,8 +6,7 @@ import { createMeherRig, createObstacleMesh, createPowerupMesh, createScooterAnd
 
 /**
  * Pure Three.js runner controller for LAST COACH TO GANDHAAR.
- * Handles WebGL setup, adaptive quality, smooth camera choreography, 3-lane physics,
- * obstacles, power-ups, scooter ride, heroine mode, and safe cleanup.
+ * Closer cinematic framing keeps Meher large, detailed, and lively throughout.
  */
 export class LastCoachEngine {
   constructor(canvas, sound, callbacks = {}, quality = 'high') {
@@ -15,15 +14,13 @@ export class LastCoachEngine {
     this.sound = sound;
     this.cb = callbacks;
     this.quality = quality;
-    this.mode = 'intro'; // intro | running | finale | revealed
+    this.mode = 'intro'; // intro | running | finale | leaped | revealed
     this.rafId = 0;
     this.disposed = false;
-    this.hasWebGL = true;
 
-    // Runner state
     this.elapsed = 0;
     this.totalTime = 0;
-    this.lane = 1; // 0 left, 1 center, 2 right
+    this.lane = 1;
     this.playerX = LANES[1];
     this.playerY = 0;
     this.velY = 0;
@@ -35,18 +32,19 @@ export class LastCoachEngine {
     this.heroineUntil = 0;
     this.hasShield = false;
     this.mistakes = 0;
+    this.collectedCount = 0;
     this.shakeAmt = 0;
     this.stepTimer = 0;
     this.spawnTimer = 0.8;
-    this.powerupTimer = 3.2;
+    this.powerupTimer = 2.6;
     this.firedBeats = new Set();
-    this.lastStageId = 0;
-    this.grabProgress = 0;
+    this.lastStageId = 1;
+    this.leapProgress = 0;
 
     this.obstacles = [];
     this.powerups = [];
-    this.camPos = new THREE.Vector3(0, 3.3, 6.2);
-    this.camLook = new THREE.Vector3(0, 1.45, -8);
+    this.camPos = new THREE.Vector3(0, 2.75, 4.95);
+    this.camLook = new THREE.Vector3(0, 1.48, -6);
 
     this.initScene();
   }
@@ -58,24 +56,23 @@ export class LastCoachEngine {
         antialias: this.quality === 'high',
         powerPreference: 'high-performance',
       });
-      const maxDpr = this.quality === 'high' ? 1.85 : 1.15;
+      const maxDpr = this.quality === 'high' ? 2 : 1.2;
       this.renderer.setPixelRatio(Math.min(maxDpr, window.devicePixelRatio || 1));
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.08;
+      this.renderer.toneMappingExposure = 1.06;
       if (this.quality === 'high') {
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       }
     } catch {
-      this.hasWebGL = false;
       this.cb.onWebGLFallback?.();
       return;
     }
 
-    this.camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.2, 160);
+    this.camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.2, 175);
     this.textures = createStationTextures();
     this.station = createStationScene(this.textures, this.quality);
-    this.meher = createMeherRig();
+    this.meher = createMeherRig(this.textures);
     this.meher.root.position.set(this.playerX, 0, PLAYER_Z);
     this.station.scene.add(this.meher.root);
 
@@ -95,8 +92,7 @@ export class LastCoachEngine {
     const h = Math.max(1, Math.round(rect.height));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // Slightly widen FOV on tall portrait mobile screens so all 3 lanes stay crystal clear!
-    this.camera.fov = w < h ? 70 : 54;
+    this.camera.fov = w < h ? 64 : 50;
     this.camera.updateProjectionMatrix();
   }
 
@@ -116,20 +112,24 @@ export class LastCoachEngine {
       this.heroineUntil = 0;
       this.hasShield = false;
       this.mistakes = 0;
+      this.collectedCount = 0;
       this.firedBeats.clear();
-      this.lastStageId = 0;
+      this.lastStageId = 1;
       this.spawnTimer = 0.85;
-      this.powerupTimer = 3.0;
+      this.powerupTimer = 2.6;
       this.clearEntities();
       this.sound?.setAmbienceActive(true);
     } else if (nextMode === 'finale') {
       this.clearEntities();
-      this.lane = 0; // Bring Meher right next to the open blue train last coach!
+      this.lane = 0;
+      this.leapProgress = 0;
       this.jumping = false;
       this.playerY = 0;
       this.scooterUntil = 0;
       this.scooter.visible = false;
       this.sound?.trainHorn();
+    } else if (nextMode === 'leaped') {
+      this.sound?.handsLock();
     } else if (nextMode === 'intro') {
       this.clearEntities();
       this.lane = 1;
@@ -138,10 +138,6 @@ export class LastCoachEngine {
       this.scooter.visible = false;
       this.sound?.setAmbienceActive(false);
     }
-  }
-
-  setGrabProgress(p) {
-    this.grabProgress = Math.max(0, Math.min(1, p));
   }
 
   clearEntities() {
@@ -177,15 +173,12 @@ export class LastCoachEngine {
 
   slide() {
     if (this.mode !== 'running') return;
-    if (this.jumping) {
-      this.velY = -12;
-    }
+    if (this.jumping) this.velY = -12;
     this.slideUntil = this.totalTime + 0.68;
     this.sound?.slide();
   }
 
   spawnWave(stage) {
-    // Guarantee at least 1 clear lane at all times!
     const lanes = [0, 1, 2];
     const openLane = lanes[Math.floor(Math.random() * 3)];
     const wantTwo = stage.id >= 2 && this.mistakes < 3 && Math.random() < 0.45;
@@ -194,7 +187,7 @@ export class LastCoachEngine {
 
     chosen.forEach((laneIdx) => {
       const kind = stage.obstacles[Math.floor(Math.random() * stage.obstacles.length)];
-      const mesh = createObstacleMesh(kind);
+      const mesh = createObstacleMesh(kind, this.textures);
       mesh.position.set(LANES[laneIdx], 0, -68);
       if (kind === 'goat' && Math.random() < 0.45) this.sound?.goatBleat();
       this.station.scene.add(mesh);
@@ -237,38 +230,46 @@ export class LastCoachEngine {
     this.totalTime += rawDt;
 
     if (this.mode === 'intro') {
-      this.station.updateEnvironment(this.totalTime, rawDt, 6.5, 0);
-      this.meher.animate(this.totalTime, rawDt, { speed: 7, heroine: false });
-      this.meher.root.position.set(0, 0, 0);
-      this.camPos.lerp(new THREE.Vector3(2.8, 2.35, 5.2), rawDt * 2.5);
-      this.camLook.lerp(new THREE.Vector3(-0.6, 1.35, -1.6), rawDt * 2.5);
+      this.station.updateEnvironment(this.totalTime, rawDt, 6.2, 0, 1);
+      this.meher.animate(this.totalTime, rawDt, { speed: 7, heightY: 0 });
+      this.meher.root.position.set(0.25, 0, 0);
+      // Warm hero angle showing Meher clearly in front of the bright blue train!
+      this.camPos.lerp(new THREE.Vector3(2.2, 2.05, 4.15), rawDt * 2.5);
+      this.camLook.lerp(new THREE.Vector3(-0.6, 1.32, -1.6), rawDt * 2.5);
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camLook);
       this.renderer.render(this.station.scene, this.camera);
       return;
     }
 
-    if (this.mode === 'finale' || this.mode === 'revealed') {
-      const finaleSpeed = this.mode === 'finale' ? 11.5 : 5.5;
-      this.station.updateEnvironment(this.totalTime, dt, finaleSpeed, this.mode === 'finale' ? 1 : 0.4);
-      const targetX = LANES[0] - 0.85 - this.grabProgress * 0.48;
-      this.playerX += (targetX - this.playerX) * rawDt * 4;
-      this.meher.root.position.set(this.playerX, 0, 0.3);
+    if (this.mode === 'finale' || this.mode === 'leaped' || this.mode === 'revealed') {
+      const slow = this.mode === 'finale' ? 0.55 : 1.0;
+      const finSpeed = (this.mode === 'finale' ? 11 : 6) * slow;
+      this.station.updateEnvironment(this.totalTime, rawDt * slow, finSpeed, 1, 4);
+
+      if (this.mode === 'leaped') {
+        this.leapProgress = Math.min(1, this.leapProgress + rawDt * 2.6);
+      }
+      const targetX = LANES[0] - 0.55 - this.leapProgress * 1.45;
+      const targetY = this.mode === 'leaped' ? Math.sin(this.leapProgress * Math.PI) * 1.15 : 0;
+      this.playerX += (targetX - this.playerX) * rawDt * 6;
+      this.playerY = targetY;
+      this.meher.root.position.set(this.playerX, this.playerY, 0.2);
       this.meher.animate(this.totalTime, rawDt, {
-        reaching: this.mode === 'finale',
+        reaching: this.mode === 'finale' || this.mode === 'leaped',
         heroine: this.mode === 'revealed',
-        speed: finaleSpeed,
-        lean: -0.45,
+        speed: finSpeed,
+        lean: -0.5,
+        heightY: this.playerY,
       });
 
-      // Dramatic side-angle Bollywood train grab camera!
       const goalPos =
-        this.mode === 'finale'
-          ? new THREE.Vector3(1.9 - this.grabProgress * 0.8, 2.05, 5.4 - this.grabProgress * 1.1)
-          : new THREE.Vector3(2.4, 2.1, 4.6);
-      const goalLook = new THREE.Vector3(-3.3, 1.45, -1.2);
-      this.camPos.lerp(goalPos, rawDt * 3.2);
-      this.camLook.lerp(goalLook, rawDt * 3.2);
+        this.mode === 'leaped'
+          ? new THREE.Vector3(1.1, 1.85, 3.85)
+          : new THREE.Vector3(2.15, 2.0, 4.9);
+      const goalLook = new THREE.Vector3(-3.1, 1.48, -0.8);
+      this.camPos.lerp(goalPos, rawDt * 3.8);
+      this.camLook.lerp(goalLook, rawDt * 3.8);
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camLook);
       this.renderer.render(this.station.scene, this.camera);
@@ -283,7 +284,6 @@ export class LastCoachEngine {
       this.cb.onStageChange?.(stage);
     }
 
-    // Trigger relatable story beats
     if (!this.firedBeats.has(stage.beatId) && this.elapsed >= stage.beatAt) {
       this.firedBeats.add(stage.beatId);
       this.cb.onStoryBeat?.(stage.beatId);
@@ -292,27 +292,23 @@ export class LastCoachEngine {
       else if (stage.beatId === 'aunty_marks') this.sound?.auntyAlert();
     }
 
-    // Transition to dramatic interactive finale after ~48s!
     if (this.elapsed >= RUN_DURATION_S) {
       this.cb.onReachFinale?.();
       this.setMode('finale');
       return;
     }
 
-    // Adaptive forgiving speed
     const penalty = Math.max(0.75, 1 - Math.min(4, this.mistakes) * 0.04);
     let speed = stage.speed * penalty;
-    if (chaiBoost) speed *= 1.32;
-    if (onScooter) speed *= 1.42;
+    if (chaiBoost) speed *= 1.3;
+    if (onScooter) speed *= 1.4;
     if (stumbling) speed *= 0.56;
 
-    // Horizontal lane interpolation + lean
     const targetX = LANES[this.lane];
     const dx = targetX - this.playerX;
-    this.playerX += dx * Math.min(1, rawDt * 12);
+    this.playerX += dx * Math.min(1, rawDt * 12.5);
     const lean = Math.max(-1, Math.min(1, dx * 0.85));
 
-    // Vertical jump arc
     if (this.jumping) {
       this.playerY += this.velY * rawDt;
       this.velY -= 25 * rawDt;
@@ -323,16 +319,14 @@ export class LastCoachEngine {
       }
     }
 
-    // Subtle footstep ticks
     if (!this.jumping && !onScooter && !sliding) {
       this.stepTimer += rawDt * (chaiBoost ? 1.35 : 1);
-      if (this.stepTimer > 0.28) {
+      if (this.stepTimer > 0.27) {
         this.stepTimer = 0;
         this.sound?.step();
       }
     }
 
-    // Update Meher & optional Bestie Scooter
     this.meher.root.position.set(this.playerX, this.playerY, PLAYER_Z);
     this.meher.animate(this.totalTime, dt, {
       jumping: this.jumping,
@@ -344,6 +338,7 @@ export class LastCoachEngine {
       hasShield: this.hasShield,
       lean,
       speed,
+      heightY: this.playerY,
     });
 
     this.scooter.visible = onScooter;
@@ -355,21 +350,18 @@ export class LastCoachEngine {
       });
     }
 
-    // Spawn obstacles & power-ups
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnWave(stage);
-      const easeMult = 1 + Math.min(3, this.mistakes) * 0.12;
-      this.spawnTimer = stage.spawnInterval * easeMult;
+      this.spawnTimer = stage.spawnInterval * (1 + Math.min(3, this.mistakes) * 0.12);
     }
 
     this.powerupTimer -= rawDt;
     if (this.powerupTimer <= 0) {
       this.spawnPowerup(stage);
-      this.powerupTimer = 5.4 + Math.random() * 2.4;
+      this.powerupTimer = 4.6 + Math.random() * 2.2;
     }
 
-    // Advance & collide obstacles
     for (let i = this.obstacles.length - 1; i >= 0; i -= 1) {
       const o = this.obstacles[i];
       o.mesh.position.z += speed * dt;
@@ -378,7 +370,6 @@ export class LastCoachEngine {
       }
 
       if (!o.hit && Math.abs(o.mesh.position.z - PLAYER_Z) < 0.88 && Math.abs(o.mesh.position.x - this.playerX) < 0.95) {
-        // Check jump / slide / scooter bypass!
         const clearedByJump = o.hitType === 'low' && this.playerY > 0.62;
         const clearedBySlide = o.hitType === 'high' && sliding;
         if (!clearedByJump && !clearedBySlide && !onScooter) {
@@ -390,8 +381,8 @@ export class LastCoachEngine {
             this.cb.onShieldChange?.(false);
           } else {
             this.mistakes += 1;
-            this.stumbleUntil = this.totalTime + 0.85;
-            this.shakeAmt = 0.28;
+            this.stumbleUntil = this.totalTime + 0.82;
+            this.shakeAmt = 0.25;
             this.sound?.stumble();
             this.cb.onToast?.(o.kind === 'aunty' ? 'AREY BETA! MARKS?' : 'MAIN THEEK HOON!', '#ff8fb8');
           }
@@ -404,7 +395,6 @@ export class LastCoachEngine {
       }
     }
 
-    // Advance & collect power-ups
     for (let i = this.powerups.length - 1; i >= 0; i -= 1) {
       const p = this.powerups[i];
       p.mesh.position.z += speed * dt;
@@ -413,6 +403,8 @@ export class LastCoachEngine {
 
       if (!p.taken && Math.abs(p.mesh.position.z - PLAYER_Z) < 1.15 && Math.abs(p.mesh.position.x - this.playerX) < 1.2) {
         p.taken = true;
+        this.collectedCount += 1;
+        this.cb.onCollect?.(this.collectedCount);
         this.activatePowerup(p.kind);
         this.station.scene.remove(p.mesh);
         this.powerups.splice(i, 1);
@@ -425,25 +417,22 @@ export class LastCoachEngine {
       }
     }
 
-    // Update station scroll, fans, pigeons, steam & moving blue train
-    this.station.updateEnvironment(this.totalTime, dt, speed, 0);
+    this.station.updateEnvironment(this.totalTime, dt, speed, 0, stage.id);
 
-    // Dynamic third-person Bollywood camera choreography!
-    let targetCamPos = new THREE.Vector3(this.playerX * 0.42, 3.2, chaiBoost ? 7.1 : 6.15);
-    let targetLook = new THREE.Vector3(this.playerX * 0.35, 1.48, -9);
-
+    // Closer hero camera so Meher looks large, detailed, and prominent!
+    let targetCamPos = new THREE.Vector3(this.playerX * 0.48, 2.55, chaiBoost ? 5.65 : 4.75);
+    let targetLook = new THREE.Vector3(this.playerX * 0.35, 1.38, -7.5);
     if (onScooter) {
-      targetCamPos = new THREE.Vector3(this.playerX + 4.4, 2.1, 2.8);
-      targetLook = new THREE.Vector3(this.playerX - 0.5, 1.35, -1.6);
+      targetCamPos = new THREE.Vector3(this.playerX + 3.9, 1.95, 2.4);
+      targetLook = new THREE.Vector3(this.playerX - 0.5, 1.32, -1.4);
     } else if (heroine) {
-      targetCamPos = new THREE.Vector3(this.playerX + 3.6, 1.95, 2.9);
-      targetLook = new THREE.Vector3(this.playerX, 1.45, -0.4);
+      targetCamPos = new THREE.Vector3(this.playerX + 3.2, 1.85, 2.65);
+      targetLook = new THREE.Vector3(this.playerX, 1.42, -0.4);
     }
 
-    this.camPos.lerp(targetCamPos, Math.min(1, rawDt * 5.2));
-    this.camLook.lerp(targetLook, Math.min(1, rawDt * 6));
+    this.camPos.lerp(targetCamPos, Math.min(1, rawDt * 5.6));
+    this.camLook.lerp(targetLook, Math.min(1, rawDt * 6.2));
 
-    // Subtle camera shake on stumble
     if (this.shakeAmt > 0.005) {
       this.camera.position.set(
         this.camPos.x + (Math.random() - 0.5) * this.shakeAmt,
@@ -456,7 +445,8 @@ export class LastCoachEngine {
     }
     this.camera.lookAt(this.camLook);
 
-    this.cb.onProgress?.(Math.min(1, this.elapsed / RUN_DURATION_S));
+    const remainingM = Math.max(0, Math.round((RUN_DURATION_S - this.elapsed) * 14));
+    this.cb.onProgress?.(Math.min(1, this.elapsed / RUN_DURATION_S), remainingM, chaiBoost);
     this.renderer.render(this.station.scene, this.camera);
   }
 
