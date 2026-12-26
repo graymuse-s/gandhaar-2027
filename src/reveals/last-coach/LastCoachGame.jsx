@@ -208,16 +208,16 @@ export default function LastCoachGame({
     engineRef.current?.setMode('intro');
   };
 
-  // Instant, thrilling SINGLE SWIPE UP train grab!
+  // Instant, thrilling SINGLE SWIPE UP train grab -> physical pull-in -> Superstar 3D reveal!
   const triggerQuickGrab = useCallback(() => {
     if (grabbedRef.current) return;
     grabbedRef.current = true;
     if (autoGrabTimerRef.current) window.clearTimeout(autoGrabTimerRef.current);
     sound?.unlock();
     setGrabbed(true);
-    engineRef.current?.setMode('leaped');
+    engineRef.current?.setMode('pull');
 
-    // Quick cinematic leap -> immediate Star Reveal -> quick selfie flash -> Poster!
+    // Scene 3 (physical pull-in ~1.25s) -> Scene 4 (3D Superstar turns & Meher shock) -> Poster!
     window.setTimeout(() => {
       engineRef.current?.setMode('revealed');
       setPhase('reveal');
@@ -225,6 +225,7 @@ export default function LastCoachGame({
         setFlash(true);
         sound?.cameraFlash();
         window.setTimeout(() => setFlash(false), 300);
+        engineRef.current?.setMode('poster');
         setPhase('poster');
         try {
           window.localStorage.setItem(STORAGE_KEY, '1');
@@ -232,8 +233,8 @@ export default function LastCoachGame({
           // ignore
         }
         onComplete?.();
-      }, 3000);
-    }, 1050);
+      }, 3200);
+    }, 1250);
   }, [onComplete, sound]);
 
   // Automatic gentle grab fallback after ~3s so no one ever gets stuck!
@@ -495,11 +496,11 @@ export default function LastCoachGame({
           )}
 
           <div className="lc-grab-heading">
-            <strong>{grabbed ? 'MADE IT! 🚂' : 'QUICK! SWIPE UP!'}</strong>
+            <strong>{grabbed ? 'HANDS LOCKED! 🚂' : 'QUICK! GRAB THEIR HAND!'}</strong>
             <span>
               {grabbed
-                ? 'Catching her breath... the star is stepping out!'
-                : 'One leap onto the last coach!'}
+                ? 'Pulling Meher into the last coach...'
+                : 'Swipe UP once to grab the reaching hand!'}
             </span>
           </div>
 
@@ -508,7 +509,7 @@ export default function LastCoachGame({
               type="button"
               className="lc-swipe-up-btn"
               onClick={triggerQuickGrab}
-              aria-label="Swipe up or tap to leap onto the last coach"
+              aria-label="Swipe up or tap to grab the reaching hand"
             >
               <ArrowUp size={26} />
               <span>SWIPE UP!</span>
@@ -544,6 +545,7 @@ export default function LastCoachGame({
           </div>
 
           <DepartureBoard text={star.name} sound={sound} />
+          <p className="lc-star-quote">&ldquo;WAIT... YOU&apos;RE THE STAR?!&rdquo;</p>
           <p className="lc-star-role">{star.role}</p>
         </div>
       )}

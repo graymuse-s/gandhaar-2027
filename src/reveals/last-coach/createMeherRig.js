@@ -1,100 +1,97 @@
 import * as THREE from 'three';
+import { createDetailedHand, createHumanNPC, getPaintedFaceTexture } from './createHumanBuilder';
 
 const SKIN = 0xd39268;
 const HAIR = 0x1b1014;
 const GOLD = 0xf4c443;
 
 /**
- * Upgraded semi-realistic, anatomically proportioned 3D human rig for Meher!
- * Built from sculpted LatheGeometry contours (torso, waist, hips, sculpted thighs/calves,
- * neck, oval head with painted PBR face texture), elbows/wrists/hands with thumbs,
- * layered flowing hair locks, embroidered Zari lehenga, translucent teal-gold dupatta
- * cloth ribbon, single swinging golden jhumka (left ear), white sneakers with laces,
- * and leather college sling bag.
+ * Upgraded anatomically sculpted 3D Meher with articulated 5-finger hands!
+ * (Includes a clean optional hook point if custom public/models/meher.glb is supplied later.)
  */
 export function createMeherRig(textures) {
   const root = new THREE.Group();
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.56, metalness: 0.04 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.54, metalness: 0.04 });
   const faceMat = new THREE.MeshStandardMaterial({
-    map: textures?.faceMap || null,
-    color: textures?.faceMap ? 0xffffff : SKIN,
-    roughness: 0.52,
+    map: getPaintedFaceTexture({ skin: '#d39268', lip: '#b94456', bindi: true, expression: 'smile' }),
+    roughness: 0.5,
   });
-  const hairMat = new THREE.MeshStandardMaterial({ color: HAIR, roughness: 0.42, metalness: 0.14 });
+  const shockFaceMat = new THREE.MeshStandardMaterial({
+    map: getPaintedFaceTexture({ skin: '#d39268', lip: '#b94456', bindi: true, expression: 'shock' }),
+    roughness: 0.5,
+  });
+  const hairMat = new THREE.MeshStandardMaterial({ color: HAIR, roughness: 0.4, metalness: 0.16 });
   const lehengaMat = new THREE.MeshStandardMaterial({
     map: textures?.lehengaMap || null,
     color: 0xffffff,
-    roughness: 0.58,
+    roughness: 0.56,
     metalness: 0.12,
     side: THREE.DoubleSide,
   });
-  const choliMat = new THREE.MeshStandardMaterial({ color: 0xb81646, roughness: 0.52, metalness: 0.1 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.25, metalness: 0.78 });
-  const sneakerMat = new THREE.MeshStandardMaterial({ color: 0xfbfaf6, roughness: 0.42 });
-  const soleMat = new THREE.MeshStandardMaterial({ color: 0xe3406b, roughness: 0.55 });
+  const choliMat = new THREE.MeshStandardMaterial({ color: 0xb81646, roughness: 0.5, metalness: 0.1 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.24, metalness: 0.8 });
+  const sneakerMat = new THREE.MeshStandardMaterial({ color: 0xfbfaf6, roughness: 0.4 });
+  const soleMat = new THREE.MeshStandardMaterial({ color: 0xe3406b, roughness: 0.52 });
   const dupattaMat = new THREE.MeshStandardMaterial({
     map: textures?.dupattaMap || null,
     color: 0xffffff,
     roughness: 0.42,
     metalness: 0.1,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.93,
     side: THREE.DoubleSide,
   });
 
-  // Ground contact shadow disc (always keeps Meher firmly anchored!)
+  // Ground contact shadow
   const contactShadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.68, 24),
-    new THREE.MeshBasicMaterial({ color: 0x16121a, transparent: true, opacity: 0.34, depthWrite: false })
+    new THREE.MeshBasicMaterial({ color: 0x16121a, transparent: true, opacity: 0.32, depthWrite: false })
   );
   contactShadow.rotation.x = -Math.PI / 2;
   contactShadow.position.y = 0.015;
   root.add(contactShadow);
 
-  // Anatomically sculpted leg (thigh -> knee -> calf -> ankle -> detailed white sneaker!)
+  // Sculpted human legs + detailed white sneakers
   const makeLeg = (xOffset) => {
     const hip = new THREE.Group();
     hip.position.set(xOffset, 0.92, 0);
-
-    const thighProfile = [
-      new THREE.Vector2(0.068, -0.42),
-      new THREE.Vector2(0.088, -0.22),
-      new THREE.Vector2(0.112, 0),
-    ];
-    const thigh = new THREE.Mesh(new THREE.LatheGeometry(thighProfile, 12), skinMat);
+    const thigh = new THREE.Mesh(
+      new THREE.LatheGeometry(
+        [new THREE.Vector2(0.068, -0.42), new THREE.Vector2(0.09, -0.22), new THREE.Vector2(0.114, 0)],
+        12
+      ),
+      skinMat
+    );
     thigh.castShadow = true;
     hip.add(thigh);
 
     const knee = new THREE.Group();
     knee.position.set(0, -0.42, 0);
-    const calfProfile = [
-      new THREE.Vector2(0.044, -0.38),
-      new THREE.Vector2(0.072, -0.18),
-      new THREE.Vector2(0.066, 0),
-    ];
-    const calf = new THREE.Mesh(new THREE.LatheGeometry(calfProfile, 12), skinMat);
+    const calf = new THREE.Mesh(
+      new THREE.LatheGeometry(
+        [new THREE.Vector2(0.044, -0.38), new THREE.Vector2(0.072, -0.18), new THREE.Vector2(0.066, 0)],
+        12
+      ),
+      skinMat
+    );
     calf.castShadow = true;
     knee.add(calf);
 
-    // Detailed white sneaker peeking out underneath lehenga!
-    const shoeGroup = new THREE.Group();
-    shoeGroup.position.set(0, -0.43, -0.06);
+    const shoe = new THREE.Group();
+    shoe.position.set(0, -0.43, -0.06);
     const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.16, 6, 10), sneakerMat);
     upper.rotation.x = Math.PI / 2;
     upper.scale.set(1.1, 1, 0.72);
     upper.castShadow = true;
-    shoeGroup.add(upper);
     const sole = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.036, 0.3), soleMat);
     sole.position.y = -0.048;
-    shoeGroup.add(sole);
-    const laceBand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.018, 0.09), new THREE.MeshStandardMaterial({ color: 0xe6e6ec }));
-    laceBand.position.set(0, 0.042, 0.01);
-    shoeGroup.add(laceBand);
-    knee.add(shoeGroup);
-
+    const lace = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.018, 0.09), new THREE.MeshStandardMaterial({ color: 0xe6e6ec }));
+    lace.position.set(0, 0.042, 0.01);
+    shoe.add(upper, sole, lace);
+    knee.add(shoe);
     hip.add(knee);
     return { hip, knee };
   };
@@ -102,83 +99,84 @@ export function createMeherRig(textures) {
   const rightLeg = makeLeg(0.155);
   bodyPivot.add(leftLeg.hip, rightLeg.hip);
 
-  // Sculpted natural human pelvis/waist/torso profile using LatheGeometry
-  const torsoProfile = [
-    new THREE.Vector2(0.19, 0.9),
-    new THREE.Vector2(0.22, 1.04),
-    new THREE.Vector2(0.155, 1.18), // slim natural waist
-    new THREE.Vector2(0.195, 1.38),
-    new THREE.Vector2(0.215, 1.52), // shoulders curve
-    new THREE.Vector2(0.075, 1.62), // collarbone into neck
-  ];
-  const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoProfile, 18), choliMat);
+  // Natural contoured torso/waist/shoulders
+  const torso = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.19, 0.9),
+        new THREE.Vector2(0.22, 1.04),
+        new THREE.Vector2(0.152, 1.18),
+        new THREE.Vector2(0.195, 1.38),
+        new THREE.Vector2(0.215, 1.52),
+        new THREE.Vector2(0.072, 1.62),
+      ],
+      18
+    ),
+    choliMat
+  );
   torso.scale.set(1.12, 1, 0.76);
   torso.castShadow = true;
   bodyPivot.add(torso);
 
-  // Delicate bare midriff hint & sculpted neck
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.16, 12), skinMat);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.16, 12), skinMat);
   neck.position.y = 1.67;
   bodyPivot.add(neck);
 
-  // Layered festive pleated lehenga skirt (embroidered Zari texture + animated volume!)
+  // Embroidered Zari brocade lehenga
   const skirtPivot = new THREE.Group();
   skirtPivot.position.y = 1.12;
-  const skirtProfile = [
-    new THREE.Vector2(0.64, -0.94),
-    new THREE.Vector2(0.54, -0.62),
-    new THREE.Vector2(0.39, -0.32),
-    new THREE.Vector2(0.205, 0),
-  ];
-  const skirt = new THREE.Mesh(new THREE.LatheGeometry(skirtProfile, 26), lehengaMat);
+  const skirt = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.64, -0.94),
+        new THREE.Vector2(0.54, -0.62),
+        new THREE.Vector2(0.39, -0.32),
+        new THREE.Vector2(0.205, 0),
+      ],
+      28
+    ),
+    lehengaMat
+  );
   skirt.castShadow = true;
   skirt.receiveShadow = true;
   skirtPivot.add(skirt);
 
-  // Sculpted gold waistband (dori shimmer!)
-  const waistBelt = new THREE.Mesh(new THREE.TorusGeometry(0.202, 0.022, 8, 24), goldMat);
+  const waistBelt = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.022, 8, 24), goldMat);
   waistBelt.rotation.x = Math.PI / 2;
   waistBelt.scale.set(1.06, 0.84, 1);
   skirtPivot.add(waistBelt);
   bodyPivot.add(skirtPivot);
 
-  // Stylish college sling bag across shoulder
+  // Leather college sling bag
   const strap = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.016, 6, 20), goldMat);
   strap.position.set(0, 1.34, 0.01);
   strap.rotation.set(0.25, 0.48, 0.7);
-  bodyPivot.add(strap);
   const bag = new THREE.Mesh(
     new THREE.BoxGeometry(0.15, 0.22, 0.26),
-    new THREE.MeshStandardMaterial({ color: 0x3f242c, roughness: 0.55, metalness: 0.12 })
+    new THREE.MeshStandardMaterial({ color: 0x3f242c, roughness: 0.55, metalness: 0.14 })
   );
   bag.position.set(0.31, 1.06, 0.08);
   bag.castShadow = true;
-  bodyPivot.add(bag);
-  const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.06), goldMat);
-  clasp.position.set(0.38, 1.09, 0.08);
-  bodyPivot.add(clasp);
+  bodyPivot.add(strap, bag);
 
-  // Anatomically articulated arm (shoulder -> upper arm -> elbow -> forearm -> wrist + hand + fingers!)
+  // Articulated arms with 5-finger hands!
   const makeArm = (side) => {
     const sh = new THREE.Group();
     sh.position.set(side * 0.26, 1.49, 0);
-
     const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 10), choliMat);
     sleeve.scale.set(0.95, 1.2, 0.95);
     sh.add(sleeve);
-
-    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.28, 10), skinMat);
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.22, 5, 10), skinMat);
     upperArm.position.y = -0.15;
     upperArm.castShadow = true;
     sh.add(upperArm);
 
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.29, 0);
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.032, 0.25, 10), skinMat);
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.2, 5, 10), skinMat);
     forearm.position.y = -0.125;
     elbow.add(forearm);
 
-    // Golden bangles stack!
     [-0.19, -0.215].forEach((by) => {
       const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.008, 6, 14), goldMat);
       bangle.rotation.x = Math.PI / 2;
@@ -186,45 +184,31 @@ export function createMeherRig(textures) {
       elbow.add(bangle);
     });
 
-    // Sculpted palm + thumb + grouped fingers
-    const hand = new THREE.Group();
-    hand.position.set(0, -0.27, 0);
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), skinMat);
-    palm.scale.set(0.65, 1.1, 0.95);
-    hand.add(palm);
-    const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.068, 0.056), skinMat);
-    fingers.position.y = -0.052;
-    hand.add(fingers);
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.028, 4, 6), skinMat);
-    thumb.position.set(0, -0.022, -0.044);
-    thumb.rotation.x = -0.5;
-    hand.add(thumb);
-    elbow.add(hand);
+    const handRig = createDetailedHand(skinMat, 1.15);
+    handRig.hand.position.set(0, -0.25, 0);
+    elbow.add(handRig.hand);
 
     sh.add(elbow);
-    return { sh, elbow };
+    return { sh, elbow, handRig };
   };
   const leftArm = makeArm(-1);
   const rightArm = makeArm(1);
   bodyPivot.add(leftArm.sh, rightArm.sh);
 
-  // Naturally proportioned human head with painted PBR face texture!
+  // Expressive head + layered flowing hair + SINGLE left pearl jhumka
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 1.85, 0);
-  // Rotate sphere so face texture u=0.5 faces -Z (forward down the platform!)
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.185, 22, 18), faceMat);
   head.scale.set(0.9, 1.06, 0.94);
   head.rotation.y = Math.PI / 2;
   head.castShadow = true;
   headGroup.add(head);
 
-  // Sculpted cute nose tip
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.048, 8), skinMat);
   nose.rotation.x = -Math.PI / 2;
   nose.position.set(0, -0.01, -0.185);
   headGroup.add(nose);
 
-  // Layered flowing hair crown + curved side locks framing her face
   const hairCap = new THREE.Mesh(
     new THREE.SphereGeometry(0.198, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
     hairMat
@@ -233,30 +217,25 @@ export function createMeherRig(textures) {
   hairCap.rotation.x = 0.22;
   hairCap.position.set(0, 0.025, 0.01);
   headGroup.add(hairCap);
-
   [-0.145, 0.145].forEach((sx) => {
-    const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.22, 6, 8), hairMat);
+    const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.24, 6, 8), hairMat);
     lock.position.set(sx, -0.04, 0.02);
     lock.rotation.z = sx > 0 ? -0.16 : 0.16;
     headGroup.add(lock);
   });
 
-  // Flowing multi-strand long ponytail behind head (+Z trails backward!)
   const ponytailPivot = new THREE.Group();
   ponytailPivot.position.set(0, 0.06, 0.17);
-  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 12), goldMat);
-  ponytailPivot.add(tie);
+  ponytailPivot.add(new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 12), goldMat));
   const ponyMain = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.48, 12), hairMat);
   ponyMain.rotation.x = Math.PI * 0.65;
   ponyMain.position.set(0, -0.14, 0.18);
-  ponytailPivot.add(ponyMain);
   const ponyTip = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.28, 10), hairMat);
   ponyTip.rotation.x = Math.PI * 0.72;
   ponyTip.position.set(0, -0.28, 0.34);
-  ponytailPivot.add(ponyTip);
+  ponytailPivot.add(ponyMain, ponyTip);
   headGroup.add(ponytailPivot);
 
-  // Subtle sculpted ears (LEFT ear holds her single swinging golden jhumka; RIGHT ear bare!)
   const earL = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), skinMat);
   earL.position.set(-0.165, -0.02, -0.01);
   earL.scale.set(0.45, 0.9, 0.7);
@@ -266,16 +245,15 @@ export function createMeherRig(textures) {
 
   const jhumkaPivot = new THREE.Group();
   jhumkaPivot.position.set(-0.178, -0.045, -0.01);
-  const jStud = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), goldMat);
+  jhumkaPivot.add(new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), goldMat));
   const jBell = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.085, 12), goldMat);
   jBell.position.y = -0.055;
   const jPearls = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.008, 6, 12), sneakerMat);
   jPearls.rotation.x = Math.PI / 2;
   jPearls.position.y = -0.095;
-  jhumkaPivot.add(jStud, jBell, jPearls);
+  jhumkaPivot.add(jBell, jPearls);
   headGroup.add(jhumkaPivot);
 
-  // Animated eyelids for realistic blinking!
   const lidGeo = new THREE.BoxGeometry(0.055, 0.018, 0.02);
   const lidMat = new THREE.MeshBasicMaterial({ color: SKIN });
   const lidL = new THREE.Mesh(lidGeo, lidMat);
@@ -285,19 +263,17 @@ export function createMeherRig(textures) {
   lidL.scale.y = 0;
   lidR.scale.y = 0;
   headGroup.add(lidL, lidR);
-
   bodyPivot.add(headGroup);
 
-  // Real-time cloth-animated translucent teal & gold DUPATTA ribbon!
+  // Flowing translucent teal-gold dupatta cloth ribbon
   const dupSegs = 10;
-  const dupGeo = new THREE.PlaneGeometry(0.42, 1.75, 2, dupSegs);
-  dupGeo.translate(0, -0.875, 0);
+  const dupGeo = new THREE.PlaneGeometry(0.42, 1.78, 2, dupSegs);
+  dupGeo.translate(0, -0.89, 0);
   const dupattaMesh = new THREE.Mesh(dupGeo, dupattaMat);
   dupattaMesh.position.set(-0.16, 1.54, 0.14);
   dupattaMesh.castShadow = true;
   bodyPivot.add(dupattaMesh);
 
-  // Cutting-chai golden aura ring
   const boostRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.9, 0.05, 8, 32),
     new THREE.MeshBasicMaterial({ color: 0xffd046, transparent: true, opacity: 0.88 })
@@ -307,7 +283,6 @@ export function createMeherRig(textures) {
   boostRing.visible = false;
   root.add(boostRing);
 
-  // Safety-pin golden shield shimmer
   const shieldSphere = new THREE.Mesh(
     new THREE.SphereGeometry(1.15, 16, 12),
     new THREE.MeshBasicMaterial({ color: 0xffe67a, transparent: true, opacity: 0.16, wireframe: true })
@@ -328,28 +303,29 @@ export function createMeherRig(textures) {
       chaiBoost = false,
       onScooter = false,
       reaching = false,
+      shocked = false,
+      standingWithStar = false,
+      handCurl = 0,
       lean = 0,
       speed = 15,
       heightY = 0,
     } = state;
 
+    head.material = shocked ? shockFaceMat : faceMat;
+
     const rate = chaiBoost ? 17 : heroine ? 6.2 : Math.max(8.5, speed * 0.68);
     const phase = t * rate;
 
-    // Ground contact shadow shrinks gently with jump height
     contactShadow.position.y = -heightY + 0.018;
-    const sc = Math.max(0.45, 1 - heightY * 0.25);
-    contactShadow.scale.setScalar(sc);
+    contactShadow.scale.setScalar(Math.max(0.45, 1 - heightY * 0.25));
 
-    // Natural eye blinking
     if (t > nextBlink) {
       blinkAmt = 1;
       nextBlink = t + 2.6 + Math.random() * 2.8;
     }
     if (blinkAmt > 0) blinkAmt = Math.max(0, blinkAmt - dt * 8.5);
-    const lidScale = Math.sin(blinkAmt * Math.PI);
-    lidL.scale.y = lidScale;
-    lidR.scale.y = lidScale;
+    lidL.scale.y = Math.sin(blinkAmt * Math.PI);
+    lidR.scale.y = lidL.scale.y;
 
     boostRing.visible = chaiBoost;
     if (chaiBoost) {
@@ -359,7 +335,23 @@ export function createMeherRig(textures) {
     shieldSphere.visible = Boolean(state.hasShield);
     if (shieldSphere.visible) shieldSphere.rotation.y = t * 1.4;
 
-    if (onScooter) {
+    leftArm.handRig.setCurl(handCurl);
+    rightArm.handRig.setCurl(standingWithStar ? 0.2 : 0);
+
+    if (standingWithStar) {
+      bodyPivot.position.y = Math.sin(t * 2.6) * 0.02;
+      bodyPivot.rotation.set(0, Math.PI, 0); // faces camera warmly for the finale selfie!
+      leftLeg.hip.rotation.x = 0;
+      leftLeg.knee.rotation.x = 0;
+      rightLeg.hip.rotation.x = 0;
+      rightLeg.knee.rotation.x = 0;
+      leftArm.sh.rotation.set(-0.25, 0, -0.35); // casually touching her single jhumka!
+      leftArm.elbow.rotation.x = -1.65;
+      rightArm.sh.rotation.set(-0.4, 0, 0.22);
+      rightArm.elbow.rotation.x = -0.7;
+      skirtPivot.rotation.set(0, 0, 0);
+      skirtPivot.scale.set(1, 1, 1);
+    } else if (onScooter) {
       bodyPivot.position.y = 0.44 + Math.sin(t * 18) * 0.025;
       bodyPivot.rotation.set(-0.08, 0, lean * 0.18);
       leftLeg.hip.rotation.x = -0.82;
@@ -385,15 +377,15 @@ export function createMeherRig(textures) {
       skirtPivot.rotation.x = -0.42;
       skirtPivot.scale.set(1.12, 0.9, 1.18);
     } else if (reaching) {
-      bodyPivot.position.y = 0.12 + Math.sin(phase) * 0.04;
-      bodyPivot.rotation.set(-0.34, -0.42, -0.18);
-      leftLeg.hip.rotation.x = Math.sin(phase) * 0.72;
-      leftLeg.knee.rotation.x = Math.max(0, -Math.cos(phase) * 0.7);
-      rightLeg.hip.rotation.x = -Math.sin(phase) * 0.72;
-      rightLeg.knee.rotation.x = Math.max(0, Math.cos(phase) * 0.7);
-      leftArm.sh.rotation.set(-1.62, 0, -0.58);
-      leftArm.elbow.rotation.x = -0.08;
-      rightArm.sh.rotation.set(0.55, 0, 0.24);
+      bodyPivot.position.y = 0.08 + Math.sin(phase) * 0.04;
+      bodyPivot.rotation.set(-0.28, -0.38, -0.18);
+      leftLeg.hip.rotation.x = Math.sin(phase) * 0.65;
+      leftLeg.knee.rotation.x = Math.max(0, -Math.cos(phase) * 0.62);
+      rightLeg.hip.rotation.x = -Math.sin(phase) * 0.65;
+      rightLeg.knee.rotation.x = Math.max(0, Math.cos(phase) * 0.62);
+      leftArm.sh.rotation.set(-1.62, 0, -0.62);
+      leftArm.elbow.rotation.x = -0.05;
+      rightArm.sh.rotation.set(0.5, 0, 0.22);
       rightArm.elbow.rotation.x = -0.35;
       skirtPivot.rotation.x = 0.24;
       skirtPivot.scale.set(1.08, 1, 1.08);
@@ -420,7 +412,6 @@ export function createMeherRig(textures) {
     } else {
       bodyPivot.position.y = Math.abs(Math.sin(phase)) * 0.1;
       bodyPivot.rotation.set(-0.12, Math.sin(phase) * 0.06, lean * 0.22);
-      // Natural opposite leg/arm stride with realistic knee & elbow bends!
       leftLeg.hip.rotation.x = Math.sin(phase) * 0.72;
       leftLeg.knee.rotation.x = Math.max(0.05, -Math.sin(phase + 0.6) * 0.82);
       rightLeg.hip.rotation.x = -Math.sin(phase) * 0.72;
@@ -433,22 +424,20 @@ export function createMeherRig(textures) {
       skirtPivot.scale.set(1, 1, 1);
     }
 
-    // Swinging single jhumka + flowing ponytail
     jhumkaPivot.rotation.z = Math.sin(phase * 1.15) * 0.46 + lean * 0.35;
     jhumkaPivot.rotation.x = Math.cos(phase) * 0.25;
     ponytailPivot.rotation.x = Math.sin(phase * 1.4) * 0.18 + (heroine ? 0.55 : 0.12);
     ponytailPivot.rotation.y = Math.sin(t * 5.8) * (heroine ? 0.3 : 0.12);
 
-    // Smooth vertex-animated dupatta cloth ribbon trailing behind Meher
     const pos = dupGeo.attributes.position;
-    const billow = heroine ? 2.1 : onScooter ? 1.8 : chaiBoost ? 1.48 : reaching ? 1.65 : 1.05;
+    const billow = heroine ? 2.1 : onScooter ? 1.8 : chaiBoost ? 1.48 : reaching ? 1.65 : standingWithStar ? 0.4 : 1.05;
     for (let i = 0; i < pos.count; i += 1) {
       const row = Math.floor(i / 3);
       const col = i % 3;
       const frac = row / dupSegs;
       const lift = jumping ? 0.25 * frac : sliding ? -0.18 * frac : 0;
-      const y = -frac * 0.12 + lift + Math.sin(t * 8.5 - frac * 5.2) * 0.075 * frac * billow;
-      const z = frac * (1.42 * billow) + Math.cos(t * 7.2 - frac * 4.5) * 0.09 * frac;
+      const y = -frac * (standingWithStar ? 0.9 : 0.12) + lift + Math.sin(t * 8.5 - frac * 5.2) * 0.075 * frac * billow;
+      const z = frac * (standingWithStar ? 0.35 : 1.42 * billow) + Math.cos(t * 7.2 - frac * 4.5) * 0.09 * frac;
       const x = (col - 1) * (0.21 + frac * 0.08) + Math.sin(t * 9.5 - frac * 6.0) * 0.17 * frac * billow - lean * 0.32 * frac;
       pos.setXYZ(i, x, y, z);
     }
@@ -456,40 +445,180 @@ export function createMeherRig(textures) {
     dupGeo.computeVertexNormals();
   };
 
-  return { root, animate, headGroup };
+  return { root, animate, headGroup, leftArm, rightArm };
 }
 
-/** Mint-blue retro scooter + Meher's best friend driving! */
+/**
+ * Full-height charismatic 3D Superstar standing inside the open last coach doorway!
+ * Starts turned away/in silhouette while extending a fully fingered human hand & arm;
+ * pulls Meher upward, then turns smoothly into warm light & smiles for the reveal!
+ */
+export function createSuperstarRig() {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xbf805a, roughness: 0.52 });
+  const faceMat = new THREE.MeshStandardMaterial({
+    map: getPaintedFaceTexture({ skin: '#bf805a', lip: '#99474c', beard: true, expression: 'smile' }),
+    roughness: 0.48,
+  });
+  const jacketMat = new THREE.MeshStandardMaterial({ color: 0x16243d, roughness: 0.42, metalness: 0.18 });
+  const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xf4c443, roughness: 0.28, metalness: 0.72 });
+  const innerMat = new THREE.MeshStandardMaterial({ color: 0xfff5e0, roughness: 0.65 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.65 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x181014, roughness: 0.42, metalness: 0.15 });
+
+  [-0.14, 0.14].forEach((lx) => {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.72, 6, 12), pantsMat);
+    leg.position.set(lx, 0.48, 0);
+    leg.castShadow = true;
+    body.add(leg);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.3), new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.35 }));
+    boot.position.set(lx, 0.05, 0.04);
+    body.add(boot);
+  });
+
+  // Tailored charismatic jacket over cream shirt
+  const torso = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.19, 0.88),
+        new THREE.Vector2(0.21, 1.12),
+        new THREE.Vector2(0.26, 1.48),
+        new THREE.Vector2(0.09, 1.62),
+      ],
+      18
+    ),
+    jacketMat
+  );
+  torso.scale.set(1.14, 1, 0.78);
+  torso.castShadow = true;
+  body.add(torso);
+
+  const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.06), innerMat);
+  lapel.position.set(0, 1.28, 0.19);
+  body.add(lapel);
+  const goldAccent = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.52, 0.03), goldTrimMat);
+  goldAccent.position.set(-0.08, 1.28, 0.21);
+  const goldAccentR = goldAccent.clone();
+  goldAccentR.position.x = 0.08;
+  body.add(goldAccent, goldAccentR);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.082, 0.16, 12), skinMat);
+  neck.position.y = 1.67;
+  body.add(neck);
+
+  // Articulated rescue arm (extends out the coach doorway toward Meher!)
+  const reachSh = new THREE.Group();
+  reachSh.position.set(0.32, 1.48, 0);
+  const rUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.28, 6, 10), jacketMat);
+  rUpper.position.y = -0.16;
+  reachSh.add(rUpper);
+  const reachEl = new THREE.Group();
+  reachEl.position.set(0, -0.32, 0);
+  const rFore = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.26, 6, 10), jacketMat);
+  rFore.position.y = -0.14;
+  reachEl.add(rFore);
+  const handRig = createDetailedHand(skinMat, 1.28);
+  handRig.hand.position.set(0, -0.28, 0);
+  reachEl.add(handRig.hand);
+  reachSh.add(reachEl);
+  body.add(reachSh);
+
+  // Other arm resting naturally
+  const otherArm = new THREE.Group();
+  otherArm.position.set(-0.32, 1.48, 0);
+  const oMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.52, 6, 10), jacketMat);
+  oMesh.position.y = -0.28;
+  otherArm.add(oMesh);
+  body.add(otherArm);
+
+  // Sculpted charismatic head & stylish swept hair
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.195, 22, 18), faceMat);
+  head.position.set(0, 1.88, 0);
+  head.scale.set(0.9, 1.07, 0.94);
+  head.rotation.y = -Math.PI / 2; // faces +Z (out of the doorway toward camera!)
+  head.castShadow = true;
+  body.add(head);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.05, 8), skinMat);
+  nose.rotation.x = Math.PI / 2;
+  nose.position.set(0, 1.87, 0.195);
+  body.add(nose);
+
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.206, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    hairMat
+  );
+  hair.scale.set(0.92, 1.04, 1.0);
+  hair.rotation.x = -0.24;
+  hair.position.set(0, 1.92, -0.01);
+  const quiff = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.14, 6, 8), hairMat);
+  quiff.rotation.z = Math.PI / 2;
+  quiff.position.set(0, 2.06, 0.09);
+  body.add(hair, quiff);
+
+  // Star glow halo (only turns on when revealed!)
+  const starLight = new THREE.PointLight(0xffe194, 0, 6);
+  starLight.position.set(0, 2.1, 1.3);
+  root.add(starLight);
+
+  const animate = (t, mode = 'hidden') => {
+    if (mode === 'hidden') {
+      root.visible = false;
+      return;
+    }
+    root.visible = true;
+
+    // Move Superstar cleanly out along the doorway axis toward camera/platform during reveal
+    if (mode === 'reaching') {
+      body.rotation.y = Math.PI * 0.55;
+      reachSh.rotation.set(-0.2, 0, 1.42);
+      reachEl.rotation.set(0, 0, 0.12 + Math.sin(t * 6) * 0.05);
+      handRig.setCurl(0.18);
+      starLight.intensity = 0.25;
+    } else if (mode === 'pulling') {
+      body.rotation.y = Math.PI * 0.25;
+      reachSh.rotation.set(-0.35, 0, 0.85);
+      reachEl.rotation.set(-0.4, 0, 0.65);
+      handRig.setCurl(0.95);
+      starLight.intensity = 1.8;
+    } else {
+      body.rotation.y = -Math.PI * 0.15 + Math.sin(t * 1.4) * 0.06;
+      reachSh.rotation.set(-0.2, 0, 0.26);
+      reachEl.rotation.set(-0.45, 0, 0.1);
+      handRig.setCurl(0.15);
+      starLight.intensity = 3.2;
+    }
+  };
+
+  return { root, animate, handRig };
+}
+
+/** Mint-blue retro scooter + Meher's proper human best friend driving! */
 export function createScooterAndFriend() {
   const g = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2ec4b6, roughness: 0.26, metalness: 0.4 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b1920, roughness: 0.65 });
   const seatMat = new THREE.MeshStandardMaterial({ color: 0x5c3424, roughness: 0.72 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xc2835b, roughness: 0.58 });
-  const topMat = new THREE.MeshStandardMaterial({ color: 0xffc845, roughness: 0.5 });
 
   const deck = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 1.9), bodyMat);
   deck.position.set(0, 0.46, 0.05);
   deck.castShadow = true;
-  g.add(deck);
   const rear = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.58, 0.88), bodyMat);
   rear.position.set(0, 0.72, 0.58);
-  rear.castShadow = true;
-  g.add(rear);
   const front = new THREE.Mesh(new THREE.BoxGeometry(0.64, 1.0, 0.3), bodyMat);
   front.position.set(0, 0.94, -0.78);
   front.rotation.x = -0.18;
-  g.add(front);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 1.08), seatMat);
   seat.position.set(0, 1.04, 0.34);
-  g.add(seat);
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.86, 8), darkMat);
   handle.rotation.z = Math.PI / 2;
   handle.position.set(0, 1.46, -0.82);
-  g.add(handle);
   const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfff8cf }));
   headlight.position.set(0, 1.24, -0.94);
-  g.add(headlight);
+  g.add(deck, rear, front, seat, handle, headlight);
 
   const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.16, 14);
   const wFront = new THREE.Mesh(wheelGeo, darkMat);
@@ -499,17 +628,19 @@ export function createScooterAndFriend() {
   wRear.position.z = 0.76;
   g.add(wFront, wRear);
 
-  // Best friend driving
-  const fTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.58, 12), topMat);
-  fTorso.position.set(0, 1.4, -0.22);
-  const fHead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), skinMat);
-  fHead.position.set(0, 1.84, -0.22);
-  const fHair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.195, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
-    new THREE.MeshStandardMaterial({ color: 0x1a1114 })
-  );
-  fHair.position.set(0, 1.87, -0.18);
-  g.add(fTorso, fHead, fHair);
+  // Full sculpted human best friend driving!
+  const friend = createHumanNPC({
+    skin: '#c4845c',
+    topColor: 0xffc845,
+    bottomColor: 0x264653,
+    bun: false,
+    heightScale: 0.94,
+  });
+  friend.position.set(0, 0.35, -0.25);
+  friend.userData.arms.forEach((a) => {
+    a.rotation.x = -1.1;
+  });
+  g.add(friend);
 
   g.userData.wheels = [wFront, wRear];
   return g;
@@ -517,18 +648,16 @@ export function createScooterAndFriend() {
 
 const SUITCASE_COLORS = [0xd9383a, 0x1c7ed6, 0x20a486, 0xf2a918, 0x843b8c];
 const SHIRT_COLORS = [0x1c7ed6, 0xe8590c, 0x2b8a3e, 0xd6336c, 0xf59f00, 0x5c7cfa];
+const SARI_COLORS = [0xe8590c, 0x8e24aa, 0x00897b, 0xd81b60];
 
-/** Colourful, varied obstacle builders covering all 4 stages. */
+/** Colourful obstacles using proper sculpted human NPCs for Aunties, Porters & Passengers! */
 export function createObstacleMesh(kind, textures) {
   const g = new THREE.Group();
   let hitType;
   let width = 1.45;
 
   const mk = (geo, color, x, y, z, rx = 0, ry = 0, rz = 0, rough = 0.58, metal = 0.08) => {
-    const m = new THREE.Mesh(
-      geo,
-      new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal })
-    );
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }));
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, rz);
     m.castShadow = true;
@@ -575,10 +704,13 @@ export function createObstacleMesh(kind, textures) {
         sign.position.set(0, 2.02, 0.62);
         g.add(sign);
       }
+      const vendor = createHumanNPC({ topColor: 0xf4ead5, bottomColor: 0x3b4d63, skin: '#b97b56', heightScale: 0.92 });
+      vendor.position.set(0.35, 0, -0.62);
+      g.add(vendor);
       break;
     }
     case 'cup_arch':
-      hitType = 'high'; // SLIDE UNDER!
+      hitType = 'high';
       width = 1.85;
       mk(new THREE.CylinderGeometry(0.06, 0.06, 2.58, 6), 0x8e1e2c, -0.9, 1.29, 0);
       mk(new THREE.CylinderGeometry(0.06, 0.06, 2.58, 6), 0x8e1e2c, 0.9, 1.29, 0);
@@ -601,11 +733,16 @@ export function createObstacleMesh(kind, textures) {
       break;
     case 'aunty': {
       hitType = 'block';
-      const sariColor = [0xe8590c, 0x8e24aa, 0x00897b, 0xd81b60][Math.floor(Math.random() * 4)];
-      mk(new THREE.CylinderGeometry(0.22, 0.44, 1.18, 12), sariColor, 0, 0.59, 0);
-      mk(new THREE.SphereGeometry(0.19, 12, 10), 0xc2835b, 0, 1.4, 0);
-      mk(new THREE.SphereGeometry(0.12, 8, 8), 0x1a1216, 0, 1.5, 0.12);
-      mk(new THREE.BoxGeometry(0.28, 0.32, 0.18), 0xf6c945, 0.42, 0.74, 0);
+      const aunty = createHumanNPC({
+        skin: '#c4835b',
+        topColor: SARI_COLORS[Math.floor(Math.random() * SARI_COLORS.length)],
+        sari: true,
+        bun: true,
+        dupattaColor: 0xf6c945,
+        heightScale: 0.96,
+      });
+      g.add(aunty);
+      mk(new THREE.BoxGeometry(0.28, 0.32, 0.18), 0xf6c945, 0.42, 0.76, 0);
       break;
     }
     case 'aunty_bag':
@@ -622,13 +759,22 @@ export function createObstacleMesh(kind, textures) {
       mk(new THREE.BoxGeometry(0.12, 1.15, 0.12), 0x222228, -0.68, 0.9, 0.85);
       mk(new THREE.BoxGeometry(0.12, 1.15, 0.12), 0x222228, 0.68, 0.9, 0.85);
       break;
-    case 'porter':
+    case 'porter': {
       hitType = 'block';
-      mk(new THREE.CylinderGeometry(0.25, 0.23, 0.78, 12), 0xd6242c, 0, 0.98, 0);
-      mk(new THREE.CylinderGeometry(0.17, 0.21, 0.62, 10), 0xf8f6f0, 0, 0.32, 0);
-      mk(new THREE.SphereGeometry(0.18, 12, 10), 0xa86b44, 0, 1.56, 0);
-      mk(new THREE.BoxGeometry(0.96, 0.46, 0.56), 0x1d6fb8, 0, 1.98, 0);
+      const porter = createHumanNPC({
+        skin: '#ad6d45',
+        topColor: 0xd6242c,
+        bottomColor: 0xf6f3ea,
+        turban: true,
+        heightScale: 1.0,
+      });
+      porter.userData.arms.forEach((a) => {
+        a.rotation.x = -2.45;
+      });
+      g.add(porter);
+      mk(new THREE.BoxGeometry(0.98, 0.46, 0.58), 0x1d6fb8, 0, 2.08, 0);
       break;
+    }
     case 'goat':
       hitType = 'low';
       mk(new THREE.CapsuleGeometry(0.26, 0.68, 6, 8), 0xfaf6ec, 0, 0.62, 0, Math.PI / 2, 0, 0, 0.9);
@@ -642,11 +788,14 @@ export function createObstacleMesh(kind, textures) {
       break;
     default: {
       hitType = 'block';
-      const shirt = SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)];
-      mk(new THREE.CylinderGeometry(0.23, 0.25, 0.88, 10), shirt, 0, 0.88, 0);
-      mk(new THREE.CylinderGeometry(0.16, 0.18, 0.56, 10), 0x263244, 0, 0.28, 0);
-      mk(new THREE.SphereGeometry(0.18, 10, 8), 0xc2835b, 0, 1.5, 0);
-      mk(new THREE.BoxGeometry(0.45, 0.55, 0.3), SUITCASE_COLORS[Math.floor(Math.random() * SUITCASE_COLORS.length)], 0.44, 0.38, 0);
+      const pax = createHumanNPC({
+        skin: '#c2835b',
+        topColor: SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)],
+        bottomColor: 0x263244,
+        heightScale: 0.96,
+      });
+      g.add(pax);
+      mk(new THREE.BoxGeometry(0.45, 0.55, 0.3), SUITCASE_COLORS[Math.floor(Math.random() * SUITCASE_COLORS.length)], 0.46, 0.38, 0);
       break;
     }
   }
@@ -659,18 +808,9 @@ export function createObstacleMesh(kind, textures) {
 export function createPowerupMesh(kind) {
   const g = new THREE.Group();
   const haloColor =
-    kind === 'cutting_chai'
-      ? 0xffc845
-      : kind === 'scooter'
-      ? 0x2ec4b6
-      : kind === 'safety_pin'
-      ? 0xffe875
-      : 0xff5fa2;
+    kind === 'cutting_chai' ? 0xffc845 : kind === 'scooter' ? 0x2ec4b6 : kind === 'safety_pin' ? 0xffe875 : 0xff5fa2;
 
-  const halo = new THREE.Mesh(
-    new THREE.TorusGeometry(0.56, 0.05, 8, 28),
-    new THREE.MeshBasicMaterial({ color: haloColor })
-  );
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.05, 8, 28), new THREE.MeshBasicMaterial({ color: haloColor }));
   halo.position.y = 1.02;
   g.add(halo);
 

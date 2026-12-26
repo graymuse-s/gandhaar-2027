@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PLATFORM_WIDTH, TRACK_X } from './config';
+import { createHumanNPC } from './createHumanBuilder';
 
 /**
  * Bright, colourful, detailed Indian railway station!
@@ -194,21 +195,19 @@ export function createStationScene(textures, quality = 'high') {
       bay.add(sign);
     }
 
-    // Background waiting passengers in colourful clothing along right side (non-blocking!)
+    // Background waiting passengers using proper sculpted human NPCs (NO cone pegs!)
     const paxColor = crowdColors[i % crowdColors.length];
-    const pax = new THREE.Group();
-    pax.position.set(3.75, 0, -9.2);
-    const pBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.28, 1.05, 8),
-      new THREE.MeshStandardMaterial({ color: paxColor, roughness: 0.72 })
-    );
-    pBody.position.y = 0.55;
-    const pHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 10, 8),
-      new THREE.MeshStandardMaterial({ color: 0xc2835b, roughness: 0.62 })
-    );
-    pHead.position.y = 1.25;
-    pax.add(pBody, pHead);
+    const pax = createHumanNPC({
+      skin: i % 2 === 0 ? '#c98a63' : '#b87a52',
+      topColor: paxColor,
+      bottomColor: 0x263244,
+      sari: i % 2 === 0,
+      bun: i % 2 === 0,
+      dupattaColor: i % 2 === 0 ? 0xffd147 : null,
+      heightScale: 0.9 + (i % 3) * 0.04,
+    });
+    pax.position.set(3.65, 0, -9.2);
+    pax.rotation.y = Math.PI * 0.5; // naturally facing the approaching train!
     bay.add(pax);
 
     // Yellow-maroon Platform 3 railway sign
@@ -286,23 +285,11 @@ export function createStationScene(textures, quality = 'high') {
     lastCoach.add(bar);
   });
 
-  const mysteryArm = new THREE.Group();
-  mysteryArm.position.set(1.46, 1.48, 0.92);
-  const mSleeve = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.09, 0.65, 8),
-    new THREE.MeshStandardMaterial({ color: 0x161b28, roughness: 0.7 })
-  );
-  mSleeve.rotation.z = Math.PI / 2;
-  mSleeve.position.x = 0.34;
-  mysteryArm.add(mSleeve);
-  const mHand = new THREE.Mesh(
-    new THREE.SphereGeometry(0.11, 10, 8),
-    new THREE.MeshStandardMaterial({ color: 0xd99e76, roughness: 0.55 })
-  );
-  mHand.position.x = 0.72;
-  mysteryArm.add(mHand);
-  mysteryArm.visible = false;
-  lastCoach.add(mysteryArm);
+  // Open doorway threshold anchor where the FULL 3D Superstar stands & rescues Meher!
+  const doorwayAnchor = new THREE.Group();
+  doorwayAnchor.position.set(1.62, 0.12, 0.9);
+  doorwayAnchor.rotation.y = Math.PI * 0.5;
+  lastCoach.add(doorwayAnchor);
   trainGroup.add(lastCoach);
   scene.add(trainGroup);
 
@@ -385,13 +372,10 @@ export function createStationScene(textures, quality = 'high') {
 
     if (finaleProgress > 0) {
       trainGroup.position.z = -12 + finaleProgress * -1.4;
-      mysteryArm.visible = true;
-      mysteryArm.rotation.y = Math.sin(t * 5) * 0.08;
     } else {
       trainGroup.position.z = -12 + Math.sin(t * 0.55) * 2.0;
-      mysteryArm.visible = false;
     }
   };
 
-  return { scene, updateEnvironment, trainGroup, mysteryArm };
+  return { scene, updateEnvironment, trainGroup, doorwayAnchor };
 }

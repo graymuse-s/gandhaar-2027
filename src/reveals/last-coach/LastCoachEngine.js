@@ -2,7 +2,14 @@ import * as THREE from 'three';
 import { getStageForTime, LANES, PLAYER_Z, POWERUP_INFO, RUN_DURATION_S } from './config';
 import { createStationTextures } from './textures';
 import { createStationScene } from './createStationScene';
-import { createMeherRig, createObstacleMesh, createPowerupMesh, createScooterAndFriend } from './createMeherRig';
+import {
+  createMeherRig,
+  createObstacleMesh,
+  createPowerupMesh,
+  createScooterAndFriend,
+  createSuperstarRig,
+} from './createMeherRig';
+import { disposeFaceTextureCache } from './createHumanBuilder';
 
 /**
  * Pure Three.js runner controller for LAST COACH TO GANDHAAR.
@@ -76,6 +83,11 @@ export class LastCoachEngine {
     this.meher.root.position.set(this.playerX, 0, PLAYER_Z);
     this.station.scene.add(this.meher.root);
 
+    // Full-height 3D Superstar anchored inside the open last coach doorway!
+    this.superstar = createSuperstarRig();
+    this.station.doorwayAnchor.add(this.superstar.root);
+    this.superstar.root.visible = false;
+
     this.scooter = createScooterAndFriend();
     this.scooter.visible = false;
     this.station.scene.add(this.scooter);
@@ -127,15 +139,21 @@ export class LastCoachEngine {
       this.playerY = 0;
       this.scooterUntil = 0;
       this.scooter.visible = false;
+      this.superstar.root.visible = true;
       this.sound?.trainHorn();
-    } else if (nextMode === 'leaped') {
+    } else if (nextMode === 'pull') {
+      this.leapProgress = 0;
+      this.superstar.root.visible = true;
       this.sound?.handsLock();
+    } else if (nextMode === 'revealed' || nextMode === 'poster') {
+      this.superstar.root.visible = true;
     } else if (nextMode === 'intro') {
       this.clearEntities();
       this.lane = 1;
       this.playerX = LANES[1];
       this.playerY = 0;
       this.scooter.visible = false;
+      this.superstar.root.visible = false;
       this.sound?.setAmbienceActive(false);
     }
   }
@@ -242,34 +260,51 @@ export class LastCoachEngine {
       return;
     }
 
-    if (this.mode === 'finale' || this.mode === 'leaped' || this.mode === 'revealed') {
+    if (this.mode === 'finale' || this.mode === 'pull' || this.mode === 'revealed' || this.mode === 'poster') {
       const slow = this.mode === 'finale' ? 0.55 : 1.0;
-      const finSpeed = (this.mode === 'finale' ? 11 : 6) * slow;
+      const finSpeed = this.mode === 'finale' ? 10.5 : 5.0;
       this.station.updateEnvironment(this.totalTime, rawDt * slow, finSpeed, 1, 4);
 
-      if (this.mode === 'leaped') {
-        this.leapProgress = Math.min(1, this.leapProgress + rawDt * 2.6);
+      if (this.mode === 'finale') {
+        // Scene 1 & 2: Meher runs alongside the open coach reaching toward the Superstar's fingered hand!
+        this.superstar.animate(this.totalTime, 'reaching');
+        this.playerX += (-3.15 - this.playerX) * rawDt * 5;
+        this.playerY = 0;
+        this.meher.root.position.set(this.playerX, this.playerY, -1.65);
+        this.meher.animate(this.totalTime, rawDt, { reaching: true, handCurl: 0.15, lean: -0.42, speed: finSpeed });
+        this.camPos.lerp(new THREE.Vector3(-0.2, 1.9, 2.35), rawDt * 3.5);
+        this.camLook.lerp(new THREE.Vector3(-3.95, 1.48, -1.9), rawDt * 3.5);
+      } else if (this.mode === 'pull') {
+        // Scene 3: Hands physically lock -> Superstar's arm pulls Meher up into the open doorway!
+        this.leapProgress = Math.min(1, this.leapProgress + rawDt * 0.92);
+        const ease = 1 - Math.pow(1 - this.leapProgress, 2.2);
+        this.superstar.animate(this.totalTime, 'pulling');
+        this.playerX = -3.15 - ease * 0.95;
+        this.playerY = Math.sin(ease * Math.PI * 0.72) * 0.72 + ease * 0.16;
+        this.meher.root.position.set(this.playerX, this.playerY, -1.65 - ease * 0.25);
+        this.meher.animate(this.totalTime, rawDt, {
+          reaching: true,
+          shocked: true,
+          handCurl: 0.95,
+          lean: -0.55,
+          speed: finSpeed,
+          heightY: this.playerY,
+        });
+        this.camPos.lerp(new THREE.Vector3(-0.9 - ease * 0.5, 1.92, 1.65), rawDt * 4.5);
+        this.camLook.lerp(new THREE.Vector3(-4.15, 1.5, -1.95), rawDt * 4.5);
+      } else {
+        // Scene 4 & 5: BOTH full 3D human figures standing side-by-side in the doorway!
+        this.superstar.animate(this.totalTime, 'revealed');
+        this.meher.root.position.set(-3.42, 0.08, -1.52);
+        this.meher.animate(this.totalTime, rawDt, {
+          standingWithStar: true,
+          shocked: this.mode === 'revealed',
+          heightY: 0.08,
+        });
+        this.camPos.lerp(new THREE.Vector3(-2.15, 1.88, 2.15), rawDt * 3.0);
+        this.camLook.lerp(new THREE.Vector3(-4.05, 1.5, -1.9), rawDt * 3.0);
       }
-      const targetX = LANES[0] - 0.55 - this.leapProgress * 1.45;
-      const targetY = this.mode === 'leaped' ? Math.sin(this.leapProgress * Math.PI) * 1.15 : 0;
-      this.playerX += (targetX - this.playerX) * rawDt * 6;
-      this.playerY = targetY;
-      this.meher.root.position.set(this.playerX, this.playerY, 0.2);
-      this.meher.animate(this.totalTime, rawDt, {
-        reaching: this.mode === 'finale' || this.mode === 'leaped',
-        heroine: this.mode === 'revealed',
-        speed: finSpeed,
-        lean: -0.5,
-        heightY: this.playerY,
-      });
 
-      const goalPos =
-        this.mode === 'leaped'
-          ? new THREE.Vector3(1.1, 1.85, 3.85)
-          : new THREE.Vector3(2.15, 2.0, 4.9);
-      const goalLook = new THREE.Vector3(-3.1, 1.48, -0.8);
-      this.camPos.lerp(goalPos, rawDt * 3.8);
-      this.camLook.lerp(goalLook, rawDt * 3.8);
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camLook);
       this.renderer.render(this.station.scene, this.camera);
@@ -475,6 +510,7 @@ export class LastCoachEngine {
     this.sound?.setAmbienceActive(false);
     this.clearEntities();
     this.textures?.dispose();
+    disposeFaceTextureCache();
     this.renderer?.dispose();
   }
 }
