@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { getStageForTime, LANES, PLAYER_Z, POWERUP_INFO, RUN_DURATION_S } from './config';
+import { getStageForTime, LANES, PLAYER_Z, POWERUP_INFO, PRACTICE_WINDOW_S, RUN_DURATION_S } from './config';
 import { createStationTextures } from './textures';
 import { createStationScene } from './createStationScene';
 import {
-  createMeherRig,
   createObstacleMesh,
   createPowerupMesh,
   createScooterAndFriend,
+  createSimranRig,
   createSuperstarRig,
-} from './createMeherRig';
+} from './createSimranRig';
 import { disposeFaceTextureCache } from './createHumanBuilder';
 
 /**
@@ -16,12 +16,13 @@ import { disposeFaceTextureCache } from './createHumanBuilder';
  * Closer cinematic framing keeps Meher large, detailed, and lively throughout.
  */
 export class LastCoachEngine {
-  constructor(canvas, sound, callbacks = {}, quality = 'high') {
+  constructor(canvas, sound, callbacks = {}, quality = 'high', starType = 'crew') {
     this.canvas = canvas;
     this.sound = sound;
     this.cb = callbacks;
     this.quality = quality;
-    this.mode = 'intro'; // intro | running | finale | leaped | revealed
+    this.starType = starType;
+    this.mode = 'intro'; // intro | running | glimpse | chain | revealed | celebrate | poster
     this.rafId = 0;
     this.disposed = false;
 
@@ -79,12 +80,12 @@ export class LastCoachEngine {
     this.camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.2, 175);
     this.textures = createStationTextures();
     this.station = createStationScene(this.textures, this.quality);
-    this.meher = createMeherRig(this.textures);
-    this.meher.root.position.set(this.playerX, 0, PLAYER_Z);
-    this.station.scene.add(this.meher.root);
+    this.simran = createSimranRig(this.textures);
+    this.simran.root.position.set(this.playerX, 0, PLAYER_Z);
+    this.station.scene.add(this.simran.root);
 
-    // Full-height 3D Superstar anchored inside the open last coach doorway!
-    this.superstar = createSuperstarRig();
+    // Gender-neutral 3D Star / Duo / Crew ensemble anchored at the open last coach doorway!
+    this.superstar = createSuperstarRig(this.starType);
     this.station.doorwayAnchor.add(this.superstar.root);
     this.superstar.root.visible = false;
 
@@ -131,7 +132,8 @@ export class LastCoachEngine {
       this.powerupTimer = 2.6;
       this.clearEntities();
       this.sound?.setAmbienceActive(true);
-    } else if (nextMode === 'finale') {
+    } else if (nextMode === 'glimpse' || nextMode === 'finale') {
+      this.mode = 'glimpse';
       this.clearEntities();
       this.lane = 0;
       this.leapProgress = 0;
@@ -140,12 +142,20 @@ export class LastCoachEngine {
       this.scooterUntil = 0;
       this.scooter.visible = false;
       this.superstar.root.visible = true;
+      this.sound?.setDholActive(false);
+      this.sound?.announcementChime();
       this.sound?.trainHorn();
-    } else if (nextMode === 'pull') {
+    } else if (nextMode === 'chain') {
       this.leapProgress = 0;
       this.superstar.root.visible = true;
       this.sound?.handsLock();
-    } else if (nextMode === 'revealed' || nextMode === 'poster') {
+    } else if (nextMode === 'revealed') {
+      this.superstar.root.visible = true;
+      this.sound?.dhamakaReveal();
+    } else if (nextMode === 'celebrate') {
+      this.superstar.root.visible = true;
+      this.sound?.celebrationPulse();
+    } else if (nextMode === 'poster') {
       this.superstar.root.visible = true;
     } else if (nextMode === 'intro') {
       this.clearEntities();
@@ -154,6 +164,7 @@ export class LastCoachEngine {
       this.playerY = 0;
       this.scooter.visible = false;
       this.superstar.root.visible = false;
+      this.sound?.setDholActive(false);
       this.sound?.setAmbienceActive(false);
     }
   }
@@ -249,8 +260,8 @@ export class LastCoachEngine {
 
     if (this.mode === 'intro') {
       this.station.updateEnvironment(this.totalTime, rawDt, 6.2, 0, 1);
-      this.meher.animate(this.totalTime, rawDt, { speed: 7, heightY: 0 });
-      this.meher.root.position.set(0.25, 0, 0);
+      this.simran.animate(this.totalTime, rawDt, { speed: 7, heightY: 0 });
+      this.simran.root.position.set(0.25, 0, 0);
       // Warm hero angle showing Meher clearly in front of the bright blue train!
       this.camPos.lerp(new THREE.Vector3(2.2, 2.05, 4.15), rawDt * 2.5);
       this.camLook.lerp(new THREE.Vector3(-0.6, 1.32, -1.6), rawDt * 2.5);
@@ -260,29 +271,35 @@ export class LastCoachEngine {
       return;
     }
 
-    if (this.mode === 'finale' || this.mode === 'pull' || this.mode === 'revealed' || this.mode === 'poster') {
-      const slow = this.mode === 'finale' ? 0.55 : 1.0;
-      const finSpeed = this.mode === 'finale' ? 10.5 : 5.0;
+    if (
+      this.mode === 'glimpse' ||
+      this.mode === 'chain' ||
+      this.mode === 'revealed' ||
+      this.mode === 'celebrate' ||
+      this.mode === 'poster'
+    ) {
+      const slow = this.mode === 'glimpse' ? 0.52 : 1.0;
+      const finSpeed = this.mode === 'glimpse' ? 11.5 : 6.0;
       this.station.updateEnvironment(this.totalTime, rawDt * slow, finSpeed, 1, 4);
 
-      if (this.mode === 'finale') {
-        // Scene 1 & 2: Meher runs alongside the open coach reaching toward the Superstar's fingered hand!
-        this.superstar.animate(this.totalTime, 'reaching');
+      if (this.mode === 'glimpse') {
+        // Scene A & B: Dramatic moving train side view -> star/crew reaches out from doorway!
+        this.superstar.animate(this.totalTime, 'glimpse');
         this.playerX += (-3.15 - this.playerX) * rawDt * 5;
         this.playerY = 0;
-        this.meher.root.position.set(this.playerX, this.playerY, -1.65);
-        this.meher.animate(this.totalTime, rawDt, { reaching: true, handCurl: 0.15, lean: -0.42, speed: finSpeed });
+        this.simran.root.position.set(this.playerX, this.playerY, -1.65);
+        this.simran.animate(this.totalTime, rawDt, { reaching: true, handCurl: 0.12, lean: -0.44, speed: finSpeed });
         this.camPos.lerp(new THREE.Vector3(-0.2, 1.9, 2.35), rawDt * 3.5);
         this.camLook.lerp(new THREE.Vector3(-3.95, 1.48, -1.9), rawDt * 3.5);
-      } else if (this.mode === 'pull') {
-        // Scene 3: Hands physically lock -> Superstar's arm pulls Meher up into the open doorway!
+      } else if (this.mode === 'chain') {
+        // Scene C: Hands physically lock -> star/crew pulls Simran up into the open doorway!
         this.leapProgress = Math.min(1, this.leapProgress + rawDt * 0.92);
         const ease = 1 - Math.pow(1 - this.leapProgress, 2.2);
-        this.superstar.animate(this.totalTime, 'pulling');
-        this.playerX = -3.15 - ease * 0.95;
-        this.playerY = Math.sin(ease * Math.PI * 0.72) * 0.72 + ease * 0.16;
-        this.meher.root.position.set(this.playerX, this.playerY, -1.65 - ease * 0.25);
-        this.meher.animate(this.totalTime, rawDt, {
+        this.superstar.animate(this.totalTime, 'chain');
+        this.playerX = -3.15 - ease * 0.92;
+        this.playerY = Math.sin(ease * Math.PI * 0.72) * 0.78 + ease * 0.14;
+        this.simran.root.position.set(this.playerX, this.playerY, -1.65 - ease * 0.25);
+        this.simran.animate(this.totalTime, rawDt, {
           reaching: true,
           shocked: true,
           handCurl: 0.95,
@@ -290,19 +307,29 @@ export class LastCoachEngine {
           speed: finSpeed,
           heightY: this.playerY,
         });
-        this.camPos.lerp(new THREE.Vector3(-0.9 - ease * 0.5, 1.92, 1.65), rawDt * 4.5);
+        this.camPos.lerp(new THREE.Vector3(-0.85 - ease * 0.55, 1.92, 1.7), rawDt * 4.5);
         this.camLook.lerp(new THREE.Vector3(-4.15, 1.5, -1.95), rawDt * 4.5);
-      } else {
-        // Scene 4 & 5: BOTH full 3D human figures standing side-by-side in the doorway!
-        this.superstar.animate(this.totalTime, 'revealed');
-        this.meher.root.position.set(-3.42, 0.08, -1.52);
-        this.meher.animate(this.totalTime, rawDt, {
+      } else if (this.mode === 'revealed' || this.mode === 'celebrate') {
+        // Scene D: Camera pushes right into the lit coach doorway -> brief transition to FULL-SCREEN PHOTO!
+        this.superstar.animate(this.totalTime, 'celebrate');
+        this.simran.root.position.set(
+          -3.42,
+          0.08 + Math.abs(Math.sin(this.totalTime * 7)) * (this.mode === 'celebrate' ? 0.09 : 0.01),
+          -1.52
+        );
+        this.simran.animate(this.totalTime, rawDt, {
           standingWithStar: true,
           shocked: this.mode === 'revealed',
           heightY: 0.08,
         });
-        this.camPos.lerp(new THREE.Vector3(-2.15, 1.88, 2.15), rawDt * 3.0);
-        this.camLook.lerp(new THREE.Vector3(-4.05, 1.5, -1.9), rawDt * 3.0);
+        this.camPos.lerp(new THREE.Vector3(-2.6, 1.82, 0.45), rawDt * 4.2);
+        this.camLook.lerp(new THREE.Vector3(-4.25, 1.55, -1.95), rawDt * 4.2);
+      } else {
+        this.superstar.animate(this.totalTime, 'celebrate');
+        this.simran.root.position.set(-3.42, 0.08, -1.52);
+        this.simran.animate(this.totalTime, rawDt, { standingWithStar: true, heightY: 0.08 });
+        this.camPos.lerp(new THREE.Vector3(-0.9, 2.15, 3.65), rawDt * 2.4);
+        this.camLook.lerp(new THREE.Vector3(-4.1, 1.48, -1.95), rawDt * 2.4);
       }
 
       this.camera.position.copy(this.camPos);
@@ -316,20 +343,22 @@ export class LastCoachEngine {
     const stage = getStageForTime(this.elapsed);
     if (stage.id !== this.lastStageId) {
       this.lastStageId = stage.id;
+      if (stage.id === 4) this.sound?.setDholActive(true, 230);
       this.cb.onStageChange?.(stage);
     }
 
     if (!this.firedBeats.has(stage.beatId) && this.elapsed >= stage.beatAt) {
       this.firedBeats.add(stage.beatId);
       this.cb.onStoryBeat?.(stage.beatId);
-      if (stage.beatId === 'mom_call') this.sound?.phoneRing();
-      else if (stage.beatId === 'group_chat') this.sound?.chatPing();
+      if (stage.beatId === 'overslept') this.sound?.alarmRing();
+      else if (stage.beatId === 'mom_call') this.sound?.phoneRing();
       else if (stage.beatId === 'aunty_marks') this.sound?.auntyAlert();
+      else if (stage.beatId === 'train_leaving') this.sound?.trainHorn();
     }
 
     if (this.elapsed >= RUN_DURATION_S) {
       this.cb.onReachFinale?.();
-      this.setMode('finale');
+      this.setMode('glimpse');
       return;
     }
 
@@ -362,8 +391,8 @@ export class LastCoachEngine {
       }
     }
 
-    this.meher.root.position.set(this.playerX, this.playerY, PLAYER_Z);
-    this.meher.animate(this.totalTime, dt, {
+    this.simran.root.position.set(this.playerX, this.playerY, PLAYER_Z);
+    this.simran.animate(this.totalTime, dt, {
       jumping: this.jumping,
       sliding,
       stumbling,
@@ -385,10 +414,13 @@ export class LastCoachEngine {
       });
     }
 
-    this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0) {
-      this.spawnWave(stage);
-      this.spawnTimer = stage.spawnInterval * (1 + Math.min(3, this.mistakes) * 0.12);
+    // Safe warm-up practice window before obstacles begin spawning!
+    if (this.elapsed >= PRACTICE_WINDOW_S) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        this.spawnWave(stage);
+        this.spawnTimer = stage.spawnInterval * (1 + Math.min(3, this.mistakes) * 0.12);
+      }
     }
 
     this.powerupTimer -= rawDt;
@@ -507,6 +539,7 @@ export class LastCoachEngine {
   dispose() {
     this.disposed = true;
     window.cancelAnimationFrame(this.rafId);
+    this.sound?.setDholActive(false);
     this.sound?.setAmbienceActive(false);
     this.clearEntities();
     this.textures?.dispose();

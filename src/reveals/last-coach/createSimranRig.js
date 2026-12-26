@@ -6,10 +6,10 @@ const HAIR = 0x1b1014;
 const GOLD = 0xf4c443;
 
 /**
- * Upgraded anatomically sculpted 3D Meher with articulated 5-finger hands!
- * (Includes a clean optional hook point if custom public/models/meher.glb is supplied later.)
+ * Upgraded anatomically sculpted 3D Simran with articulated 5-finger hands!
+ * (Includes a clean optional hook point if custom public/models/simran.glb is supplied later.)
  */
-export function createMeherRig(textures) {
+export function createSimranRig(textures) {
   const root = new THREE.Group();
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
@@ -449,120 +449,149 @@ export function createMeherRig(textures) {
 }
 
 /**
- * Full-height charismatic 3D Superstar standing inside the open last coach doorway!
- * Starts turned away/in silhouette while extending a fully fingered human hand & arm;
- * pulls Meher upward, then turns smoothly into warm light & smiles for the reveal!
+ * Gender-neutral Star / Duo / Crew 3D Ensemble standing inside the open last coach doorway!
+ * Supports: 'solo_male' | 'solo_female' | 'duo' | 'group' | 'crew'
+ * Coordinates a physical human-chain rescue, festive reveal wave & group dance!
  */
-export function createSuperstarRig() {
+export function createSuperstarRig(starType = 'crew') {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xbf805a, roughness: 0.52 });
-  const faceMat = new THREE.MeshStandardMaterial({
-    map: getPaintedFaceTexture({ skin: '#bf805a', lip: '#99474c', beard: true, expression: 'smile' }),
-    roughness: 0.48,
+  const memberConfigs =
+    starType === 'solo_male'
+      ? [{ x: 0, z: 0, skin: '#bf805a', top: 0x16243d, bottom: 0x1a1c22, sari: false, beard: true, hair: 0x181014 }]
+      : starType === 'solo_female'
+      ? [{ x: 0, z: 0, skin: '#cf9066', top: 0x0e8f77, bottom: 0x0c6352, sari: true, bun: true, dupatta: 0xffd147, hair: 0x1b1014 }]
+      : starType === 'duo'
+      ? [
+          { x: 0, z: 0.12, skin: '#cf9066', top: 0x0e8f77, bottom: 0x0c6352, sari: true, bun: true, dupatta: 0xffd147, hair: 0x1b1014 },
+          { x: -0.45, z: -0.42, skin: '#be7f59', top: 0x16243d, bottom: 0x1a1c22, sari: false, beard: true, hair: 0x181014 },
+        ]
+      : [
+          // Coordinated crew / band / dance group!
+          { x: 0.08, z: 0.1, skin: '#cf9066', top: 0xff4f86, bottom: 0x1c2541, sari: false, bun: true, dupatta: 0xffd84d, hair: 0x1b1014 },
+          { x: -0.35, z: -0.48, skin: '#be7f59', top: 0x1d4e89, bottom: 0x1a1c22, sari: false, beard: true, hair: 0x181014 },
+          { x: -0.32, z: 0.68, skin: '#c4835b', top: 0x128f7a, bottom: 0x263244, sari: true, bun: false, dupatta: 0xffb703, hair: 0x1a1114 },
+        ];
+
+  const members = [];
+  memberConfigs.forEach((cfg, idx) => {
+    const mGroup = new THREE.Group();
+    mGroup.position.set(cfg.x, 0, cfg.z);
+
+    if (idx === 0) {
+      // Lead rescuer uses high-detail articulated 5-finger rescue hand!
+      const skinMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(cfg.skin), roughness: 0.52 });
+      const faceMat = new THREE.MeshStandardMaterial({
+        map: getPaintedFaceTexture({ skin: cfg.skin, beard: Boolean(cfg.beard), bindi: Boolean(cfg.sari), expression: 'smile' }),
+        roughness: 0.48,
+      });
+      const topMat = new THREE.MeshStandardMaterial({ color: cfg.top, roughness: 0.44, metalness: 0.16 });
+      const bottomMat = new THREE.MeshStandardMaterial({ color: cfg.bottom, roughness: 0.62 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 0.42, metalness: 0.14 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf4c443, roughness: 0.28, metalness: 0.72 });
+
+      if (cfg.sari) {
+        const sk = new THREE.Mesh(
+          new THREE.LatheGeometry([new THREE.Vector2(0.36, 0.05), new THREE.Vector2(0.28, 0.5), new THREE.Vector2(0.21, 0.92)], 18),
+          topMat
+        );
+        mGroup.add(sk);
+      } else {
+        [-0.14, 0.14].forEach((lx) => {
+          const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.72, 6, 12), bottomMat);
+          leg.position.set(lx, 0.48, 0);
+          mGroup.add(leg);
+          const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.3), new THREE.MeshStandardMaterial({ color: 0x111116 }));
+          boot.position.set(lx, 0.05, 0.04);
+          mGroup.add(boot);
+        });
+      }
+
+      const torso = new THREE.Mesh(
+        new THREE.LatheGeometry(
+          [new THREE.Vector2(0.19, 0.88), new THREE.Vector2(0.21, 1.12), new THREE.Vector2(0.26, 1.48), new THREE.Vector2(0.09, 1.62)],
+          18
+        ),
+        topMat
+      );
+      torso.scale.set(1.12, 1, 0.78);
+      mGroup.add(torso);
+      const sash = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.58, 0.04), goldMat);
+      sash.position.set(0, 1.28, 0.2);
+      mGroup.add(sash);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.16, 12), skinMat);
+      neck.position.y = 1.67;
+      mGroup.add(neck);
+
+      const reachSh = new THREE.Group();
+      reachSh.position.set(0.32, 1.48, 0);
+      reachSh.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.28, 6, 10), topMat).translateY(-0.16));
+      const reachEl = new THREE.Group();
+      reachEl.position.set(0, -0.32, 0);
+      reachEl.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.26, 6, 10), topMat).translateY(-0.14));
+      const handRig = createDetailedHand(skinMat, 1.28);
+      handRig.hand.position.set(0, -0.28, 0);
+      reachEl.add(handRig.hand);
+      reachSh.add(reachEl);
+      mGroup.add(reachSh);
+
+      const otherArm = new THREE.Group();
+      otherArm.position.set(-0.32, 1.48, 0);
+      otherArm.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.52, 6, 10), topMat).translateY(-0.28));
+      mGroup.add(otherArm);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.195, 22, 18), faceMat);
+      head.position.set(0, 1.88, 0);
+      head.scale.set(0.9, 1.07, 0.94);
+      head.rotation.y = -Math.PI / 2;
+      mGroup.add(head);
+
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.05, 8), skinMat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 1.87, 0.195);
+      mGroup.add(nose);
+
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.206, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+      hair.scale.set(0.92, 1.04, 1.0);
+      hair.rotation.x = -0.24;
+      hair.position.set(0, 1.92, -0.01);
+      mGroup.add(hair);
+      if (cfg.bun) {
+        const bunMesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), hairMat);
+        bunMesh.position.set(0, 1.86, -0.19);
+        mGroup.add(bunMesh);
+      }
+
+      mGroup.userData = { reachSh, reachEl, otherArm, handRig, isLead: true };
+    } else {
+      // Supporting duo/crew members forming the coordinated human chain & celebration dance!
+      const npc = createHumanNPC({
+        skin: cfg.skin,
+        topColor: cfg.top,
+        bottomColor: cfg.bottom,
+        sari: cfg.sari,
+        bun: cfg.bun,
+        dupattaColor: cfg.dupatta,
+        heightScale: 0.96,
+      });
+      npc.rotation.y = Math.PI; // face outward toward platform/camera
+      mGroup.add(npc);
+      mGroup.userData = { npc, isLead: false };
+    }
+
+    body.add(mGroup);
+    members.push(mGroup);
   });
-  const jacketMat = new THREE.MeshStandardMaterial({ color: 0x16243d, roughness: 0.42, metalness: 0.18 });
-  const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xf4c443, roughness: 0.28, metalness: 0.72 });
-  const innerMat = new THREE.MeshStandardMaterial({ color: 0xfff5e0, roughness: 0.65 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.65 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x181014, roughness: 0.42, metalness: 0.15 });
 
-  [-0.14, 0.14].forEach((lx) => {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.72, 6, 12), pantsMat);
-    leg.position.set(lx, 0.48, 0);
-    leg.castShadow = true;
-    body.add(leg);
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.3), new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.35 }));
-    boot.position.set(lx, 0.05, 0.04);
-    body.add(boot);
-  });
-
-  // Tailored charismatic jacket over cream shirt
-  const torso = new THREE.Mesh(
-    new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.19, 0.88),
-        new THREE.Vector2(0.21, 1.12),
-        new THREE.Vector2(0.26, 1.48),
-        new THREE.Vector2(0.09, 1.62),
-      ],
-      18
-    ),
-    jacketMat
-  );
-  torso.scale.set(1.14, 1, 0.78);
-  torso.castShadow = true;
-  body.add(torso);
-
-  const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.06), innerMat);
-  lapel.position.set(0, 1.28, 0.19);
-  body.add(lapel);
-  const goldAccent = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.52, 0.03), goldTrimMat);
-  goldAccent.position.set(-0.08, 1.28, 0.21);
-  const goldAccentR = goldAccent.clone();
-  goldAccentR.position.x = 0.08;
-  body.add(goldAccent, goldAccentR);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.082, 0.16, 12), skinMat);
-  neck.position.y = 1.67;
-  body.add(neck);
-
-  // Articulated rescue arm (extends out the coach doorway toward Meher!)
-  const reachSh = new THREE.Group();
-  reachSh.position.set(0.32, 1.48, 0);
-  const rUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.28, 6, 10), jacketMat);
-  rUpper.position.y = -0.16;
-  reachSh.add(rUpper);
-  const reachEl = new THREE.Group();
-  reachEl.position.set(0, -0.32, 0);
-  const rFore = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.26, 6, 10), jacketMat);
-  rFore.position.y = -0.14;
-  reachEl.add(rFore);
-  const handRig = createDetailedHand(skinMat, 1.28);
-  handRig.hand.position.set(0, -0.28, 0);
-  reachEl.add(handRig.hand);
-  reachSh.add(reachEl);
-  body.add(reachSh);
-
-  // Other arm resting naturally
-  const otherArm = new THREE.Group();
-  otherArm.position.set(-0.32, 1.48, 0);
-  const oMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.52, 6, 10), jacketMat);
-  oMesh.position.y = -0.28;
-  otherArm.add(oMesh);
-  body.add(otherArm);
-
-  // Sculpted charismatic head & stylish swept hair
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.195, 22, 18), faceMat);
-  head.position.set(0, 1.88, 0);
-  head.scale.set(0.9, 1.07, 0.94);
-  head.rotation.y = -Math.PI / 2; // faces +Z (out of the doorway toward camera!)
-  head.castShadow = true;
-  body.add(head);
-
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.05, 8), skinMat);
-  nose.rotation.x = Math.PI / 2;
-  nose.position.set(0, 1.87, 0.195);
-  body.add(nose);
-
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.206, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
-    hairMat
-  );
-  hair.scale.set(0.92, 1.04, 1.0);
-  hair.rotation.x = -0.24;
-  hair.position.set(0, 1.92, -0.01);
-  const quiff = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.14, 6, 8), hairMat);
-  quiff.rotation.z = Math.PI / 2;
-  quiff.position.set(0, 2.06, 0.09);
-  body.add(hair, quiff);
-
-  // Star glow halo (only turns on when revealed!)
-  const starLight = new THREE.PointLight(0xffe194, 0, 6);
-  starLight.position.set(0, 2.1, 1.3);
-  root.add(starLight);
+  // Festive multi-colour celebration lights that ignite on reveal!
+  const starLight = new THREE.PointLight(0xffe194, 0, 7);
+  starLight.position.set(0, 2.2, 1.4);
+  const discoLight = new THREE.PointLight(0xff4f9a, 0, 6);
+  discoLight.position.set(0.6, 2.5, 1.0);
+  root.add(starLight, discoLight);
 
   const animate = (t, mode = 'hidden') => {
     if (mode === 'hidden') {
@@ -571,32 +600,59 @@ export function createSuperstarRig() {
     }
     root.visible = true;
 
-    // Move Superstar cleanly out along the doorway axis toward camera/platform during reveal
-    if (mode === 'reaching') {
-      body.rotation.y = Math.PI * 0.55;
-      reachSh.rotation.set(-0.2, 0, 1.42);
-      reachEl.rotation.set(0, 0, 0.12 + Math.sin(t * 6) * 0.05);
-      handRig.setCurl(0.18);
-      starLight.intensity = 0.25;
-    } else if (mode === 'pulling') {
-      body.rotation.y = Math.PI * 0.25;
-      reachSh.rotation.set(-0.35, 0, 0.85);
-      reachEl.rotation.set(-0.4, 0, 0.65);
-      handRig.setCurl(0.95);
-      starLight.intensity = 1.8;
+    const lead = members[0];
+    if (mode === 'glimpse') {
+      // Fragmentary teaser wave inside the glowing doorway!
+      body.rotation.y = Math.PI * 0.62;
+      lead.userData.reachSh.rotation.set(-0.2, 0, 1.85 + Math.sin(t * 9) * 0.25);
+      lead.userData.reachEl.rotation.set(0, 0, 0.25 + Math.sin(t * 10) * 0.2);
+      lead.userData.handRig.setCurl(0.1);
+      starLight.intensity = 0.8 + Math.sin(t * 10) * 0.4;
+      discoLight.intensity = 0;
+    } else if (mode === 'chain') {
+      // Coordinated human-chain rescue pulling Simran up into the train!
+      body.rotation.y = Math.PI * 0.28;
+      lead.userData.reachSh.rotation.set(-0.35, 0, 0.95);
+      lead.userData.reachEl.rotation.set(-0.4, 0, 0.62);
+      lead.userData.handRig.setCurl(0.95);
+      members.slice(1).forEach((m, i) => {
+        m.position.y = Math.sin(t * 10 + i) * 0.04;
+        m.userData.npc.userData.arms.forEach((a) => {
+          a.rotation.x = -1.1; // bracing teammate ahead in human chain!
+        });
+      });
+      starLight.intensity = 2.0;
+      discoLight.intensity = 1.1;
+    } else if (mode === 'celebrate' || mode === 'revealed') {
+      // Full Bollywood Dhamaka reveal + coordinated group celebration dance!
+      body.rotation.y = -Math.PI * 0.14 + Math.sin(t * 2.2) * 0.08;
+      lead.userData.reachSh.rotation.set(-0.2, 0, 2.35 + Math.sin(t * 9) * 0.35);
+      lead.userData.reachEl.rotation.set(0, 0, 0.2);
+      lead.userData.otherArm.rotation.set(-0.2, 0, -2.2 - Math.cos(t * 9) * 0.3);
+      lead.userData.handRig.setCurl(0.08);
+      members.slice(1).forEach((m, i) => {
+        m.position.y = Math.abs(Math.sin(t * 8 + i * 1.4)) * 0.12;
+        m.userData.npc.userData.arms.forEach((a, ai) => {
+          a.rotation.z = (ai === 0 ? -1 : 1) * (2.2 + Math.sin(t * 8 + i) * 0.35);
+          a.rotation.x = -0.2;
+        });
+      });
+      starLight.intensity = 3.6 + Math.sin(t * 12) * 0.8;
+      discoLight.intensity = 2.2 + Math.cos(t * 10) * 1.0;
+      discoLight.color.setHSL((t * 0.45) % 1, 0.9, 0.62);
     } else {
-      body.rotation.y = -Math.PI * 0.15 + Math.sin(t * 1.4) * 0.06;
-      reachSh.rotation.set(-0.2, 0, 0.26);
-      reachEl.rotation.set(-0.45, 0, 0.1);
-      handRig.setCurl(0.15);
-      starLight.intensity = 3.2;
+      body.rotation.y = -Math.PI * 0.14;
+      lead.userData.reachSh.rotation.set(-0.2, 0, 0.35);
+      lead.userData.otherArm.rotation.set(-0.2, 0, -0.35);
+      starLight.intensity = 2.6;
+      discoLight.intensity = 1.2;
     }
   };
 
-  return { root, animate, handRig };
+  return { root, animate, memberCount: members.length };
 }
 
-/** Mint-blue retro scooter + Meher's proper human best friend driving! */
+/** Mint-blue retro scooter + Simran's proper human best friend driving! */
 export function createScooterAndFriend() {
   const g = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2ec4b6, roughness: 0.26, metalness: 0.4 });

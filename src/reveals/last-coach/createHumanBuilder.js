@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Shared procedural PBR painted face generator so EVERY human figure
- * (Meher, Superstar, Aunties, Porters, Vendors, Passengers) has natural,
+ * (Simran, Superstar, Aunties, Porters, Vendors, Passengers) has natural,
  * recognisable facial anatomy and expressive features.
  */
 const faceCache = new Map();
@@ -146,7 +146,7 @@ export function disposeFaceTextureCache() {
 
 /**
  * Articulated 5-finger human hand (palm + thumb + 4 individually rotatable fingers!)
- * Used on Meher & the Superstar so the hand-grab close-up looks truly human.
+ * Used on Simran & the Superstar so the hand-grab close-up looks truly human.
  */
 export function createDetailedHand(skinMat, scale = 1) {
   const hand = new THREE.Group();

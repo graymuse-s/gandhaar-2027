@@ -1,8 +1,6 @@
 /**
- * Vibrant Bollywood travel movie-poster PNG generator (900x1200).
- * Includes Meher in embroidered lehenga + white sneakers + single jhumka,
- * bright blue Indian Railways train, Platform 3 sign, marigold petals,
- * and the actual selected star (name + photo if available).
+ * Vibrant Bollywood movie-poster PNG generator (900x1200) for SIMRAN MADE IT!
+ * Supports solo or crew star data cleanly with zero UI clutter.
  */
 export async function generatePosterBlob({ starName, starRole, starPhoto }) {
   const w = 900;
@@ -21,7 +19,6 @@ export async function generatePosterBlob({ starName, starRole, starPhoto }) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  // Glowing golden sun behind the train
   const halo = ctx.createRadialGradient(450, 460, 40, 450, 460, 320);
   halo.addColorStop(0, 'rgba(255, 244, 180, 0.85)');
   halo.addColorStop(1, 'rgba(255, 244, 180, 0)');
@@ -41,20 +38,20 @@ export async function generatePosterBlob({ starName, starRole, starPhoto }) {
     ctx.fillRect(68 + i * 86, 622, 56, 54);
   }
 
-  // Yellow & maroon Platform 3 vintage sign
+  // Yellow & maroon Destination board
   ctx.fillStyle = '#ffcb2e';
-  ctx.fillRect(245, 70, 410, 74);
+  ctx.fillRect(215, 68, 470, 76);
   ctx.strokeStyle = '#7e1726';
   ctx.lineWidth = 8;
-  ctx.strokeRect(251, 76, 398, 62);
+  ctx.strokeRect(221, 74, 458, 64);
   ctx.fillStyle = '#1b1416';
   ctx.font = 'bold 30px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('PLATFORM 3 · GANDHAAR', 450, 118);
+  ctx.fillText('NEXT STOP: GANDHAAR!', 450, 118);
 
-  // Actual star portrait frame (CORS-safe fallback to glowing star emblem)
+  // Actual star/crew portrait frame (CORS-safe fallback to festive star emblem)
   const frameX = 480;
-  const frameY = 210;
+  const frameY = 205;
   const frameW = 310;
   const frameH = 385;
   ctx.save();
@@ -89,7 +86,7 @@ export async function generatePosterBlob({ starName, starRole, starPhoto }) {
   ctx.strokeRect(frameX, frameY, frameW, frameH);
   ctx.restore();
 
-  // Meher in crimson-gold embroidered lehenga + teal dupatta + white sneakers + single jhumka
+  // Simran in crimson-gold embroidered lehenga + teal dupatta + white sneakers + single jhumka
   ctx.save();
   ctx.translate(275, 290);
   ctx.fillStyle = '#0ea5a1';
@@ -149,37 +146,38 @@ export async function generatePosterBlob({ starName, starRole, starPhoto }) {
   ctx.fill();
   ctx.restore();
 
-  // Colourful floating marigold & rose petals
-  for (let i = 0; i < 32; i += 1) {
+  // Colourful marigold & rose petals
+  for (let i = 0; i < 34; i += 1) {
     ctx.fillStyle = i % 3 === 0 ? '#ff5fa2' : i % 2 === 0 ? '#ff9f1c' : '#ffd84d';
     ctx.beginPath();
     ctx.ellipse((i * 137 + 30) % w, (i * 193 + 40) % h, 10, 6, i * 0.6, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Colourful Bollywood footer card
-  ctx.fillStyle = 'rgba(18, 36, 66, 0.92)';
-  ctx.fillRect(0, 820, w, 380);
+  // Bollywood movie poster footer
+  ctx.fillStyle = 'rgba(18, 36, 66, 0.94)';
+  ctx.fillRect(0, 810, w, 390);
   ctx.strokeStyle = '#ffd147';
   ctx.lineWidth = 6;
   ctx.strokeRect(22, 22, w - 44, h - 44);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffe05a';
-  ctx.font = 'bold 84px Georgia, serif';
-  ctx.fillText('MEHER MADE IT.', 450, 926);
+  ctx.font = 'bold 86px Georgia, serif';
+  ctx.fillText('SIMRAN MADE IT!', 450, 922);
 
   ctx.fillStyle = '#fff8ea';
-  ctx.font = 'bold 34px sans-serif';
-  ctx.fillText('ATTENDANCE: STILL 62%.', 450, 988);
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText('THE TRAIN WAS THE PLAN.', 450, 976);
+  ctx.fillText('GANDHAAR WAS THE DESTINATION.', 450, 1012);
 
   ctx.fillStyle = '#6fe6d7';
   ctx.font = 'bold 42px Georgia, serif';
-  ctx.fillText(String(starName || 'STAR REVEAL').toUpperCase(), 450, 1068);
+  ctx.fillText(String(starName || 'STAR REVEAL').toUpperCase(), 450, 1084);
 
   ctx.fillStyle = '#ffe8b0';
   ctx.font = '24px sans-serif';
-  ctx.fillText(String(starRole || 'Gandhaar 2027 · Last Coach Express'), 450, 1114);
+  ctx.fillText(String(starRole || 'Gandhaar 2027 · Last Train Express'), 450, 1130);
 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
@@ -190,7 +188,7 @@ export async function downloadPoster(meta) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'last-coach-to-gandhaar-poster.png';
+  a.download = 'simrans-last-train-to-gandhaar.png';
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1200);
 }
@@ -198,12 +196,12 @@ export async function downloadPoster(meta) {
 export async function sharePoster(meta) {
   const blob = await generatePosterBlob(meta);
   if (!blob) return 'failed';
-  const file = new File([blob], 'last-coach-to-gandhaar-poster.png', { type: 'image/png' });
+  const file = new File([blob], 'simrans-last-train-to-gandhaar.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] }) && navigator.share) {
     try {
       await navigator.share({
-        title: 'Last Coach to Gandhaar',
-        text: `Meher made it! Attendance: still 62%. ${meta.starName || ''}`,
+        title: "Simran's Last Train to Gandhaar",
+        text: `Simran made it! The train was the plan. Gandhaar was the destination. ${meta.starName || ''}`,
         files: [file],
       });
       return 'shared';
@@ -214,7 +212,7 @@ export async function sharePoster(meta) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'last-coach-to-gandhaar-poster.png';
+  a.download = 'simrans-last-train-to-gandhaar.png';
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1200);
   return 'downloaded';
