@@ -1,3 +1,4 @@
+import GalleryPage from './pages/gallery/GalleryPage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Layout from './components/Layout';
 import EventsPage from './pages/events/EventsPage';
@@ -175,6 +176,8 @@ function GandhaarShell() {
         );
       case 'star-lineup':
         return <TheatreRevealPage />;
+      case 'image-gallery':
+        return <GalleryPage />;  
       default:
         return null;
     }
