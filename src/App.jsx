@@ -6,7 +6,7 @@ import TheatreRevealPage from './pages/star-reveal/TheatreRevealPage';
 import { CinemaHudControls } from './components/ProjectorBeamChoreo';
 import { CinemaControlsProvider, useCinemaControls } from './pages/CinemaControlsContext';
 import { NAV_ITEMS } from './assets/data/navItems';
-
+import IntroAnimation from './pages/intro-animation/IntroAnimation';
 const SECTION_ORDER = [
   'home',
   'events',
@@ -166,6 +166,8 @@ function GandhaarShell() {
 
   const renderSectionContent = (item) => {
     switch (item.id) {
+            case 'home':
+        return <IntroAnimation />;
       case 'events':
         return (
           <EventsPage
