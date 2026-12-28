@@ -34,7 +34,7 @@ function Video({ name, ...props }) {
     return () => query.removeEventListener('change', update);
   }, []);
 
-  const mobile = phone && !missing && name !== 'loop'; // one loop for both
+  const mobile = phone && !missing;
   const src = `/assets/videos/gandhaar_${name}${mobile ? '_mobile' : ''}.mp4`;
 
   return (
