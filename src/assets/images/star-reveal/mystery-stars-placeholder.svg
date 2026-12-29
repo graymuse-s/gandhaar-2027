@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Mystery Stars — Gandhaar 2027 Placeholder">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#264e86"/>
+      <stop offset="52%" stop-color="#142342"/>
+      <stop offset="100%" stop-color="#0b101e"/>
+    </radialGradient>
+    <linearGradient id="beamL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe07a" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#ffe07a" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamR" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ff6ea9" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#ff6ea9" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="46%" r="36%">
+      <stop offset="0%" stop-color="#ffd55c" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#ffd55c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldText" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff4b8"/>
+      <stop offset="100%" stop-color="#f5b31a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Deep Bollywood cinema backdrop -->
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <circle cx="640" cy="340" r="420" fill="url(#halo)"/>
+
+  <!-- Sweeping stage spotlight beams -->
+  <polygon points="80,0 260,0 640,720 340,720" fill="url(#beamL)"/>
+  <polygon points="1200,0 1020,0 640,720 940,720" fill="url(#beamR)"/>
+  <polygon points="520,0 760,0 880,720 400,720" fill="#ffd978" opacity="0.1"/>
+
+  <!-- Subtle glowing stage arch -->
+  <ellipse cx="640" cy="595" rx="500" ry="72" fill="#0d172c" stroke="#f5c03d" stroke-opacity="0.5" stroke-width="3"/>
+  <path d="M220 595 C220 260, 1060 260, 1060 595" fill="none" stroke="#ffd86e" stroke-opacity="0.28" stroke-width="3" stroke-dasharray="10 12"/>
+
+  <!-- Flanking mystery silhouettes (supports solo, duo, band, or full crew!) -->
+  <g fill="#0c1324" stroke="#ffd152" stroke-opacity="0.65" stroke-width="3">
+    <!-- Far left -->
+    <circle cx="340" cy="348" r="42"/>
+    <path d="M276 592 C282 478, 304 410, 340 410 C376 410, 398 478, 404 592 Z"/>
+    <!-- Mid left -->
+    <circle cx="485" cy="316" r="48"/>
+    <path d="M408 594 C416 462, 444 386, 485 386 C526 386, 554 462, 562 594 Z"/>
+    <!-- Mid right -->
+    <circle cx="795" cy="316" r="48"/>
+    <path d="M718 594 C726 462, 754 386, 795 386 C836 386, 864 462, 872 594 Z"/>
+    <!-- Far right -->
+    <circle cx="940" cy="348" r="42"/>
+    <path d="M876 592 C882 478, 904 410, 940 410 C976 410, 998 478, 1004 592 Z"/>
+  </g>
+
+  <!-- Center spotlight headliner silhouette -->
+  <g fill="#090e1c" stroke="#ffe072" stroke-width="4.5">
+    <circle cx="640" cy="264" r="58"/>
+    <path d="M538 602 C548 440, 586 346, 640 346 C694 346, 732 440, 742 602 Z"/>
+  </g>
+
+  <!-- Mystery question crest -->
+  <text x="640" y="286" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="72" fill="#ffe066">?</text>
+
+  <!-- Floating golden sparkles & marigold petals -->
+  <g fill="#ffd84d">
+    <text x="230" y="190" font-size="34">✦</text>
+    <text x="1010" y="210" font-size="38">✦</text>
+    <text x="390" y="140" font-size="22">✦</text>
+    <text x="860" y="135" font-size="26">✦</text>
+    <ellipse cx="180" cy="430" rx="11" ry="6" transform="rotate(-24 180 430)" fill="#ff9f1c"/>
+    <ellipse cx="1100" cy="410" rx="12" ry="6" transform="rotate(28 1100 410)" fill="#ff5fa2"/>
+    <ellipse cx="1040" cy="510" rx="9" ry="5" transform="rotate(-18 1040 510)" fill="#ff9f1c"/>
+    <ellipse cx="260" cy="520" rx="10" ry="5" transform="rotate(16 260 520)" fill="#ff5fa2"/>
+  </g>
+
+  <!-- Subtle elegant label -->
+  <rect x="405" y="54" width="470" height="44" rx="22" fill="#101c34" fill-opacity="0.82" stroke="#ffd147" stroke-width="2"/>
+  <text x="640" y="83" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="20" letter-spacing="4" fill="#ffe48f">GANDHAAR 2027 · MYSTERY STARS</text>
+
+  <!-- Clean replaceable placeholder banner near bottom -->
+  <text x="640" y="654" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="40" letter-spacing="2" fill="url(#goldText)">WHO IS WAITING ON BOARD?</text>
+  <text x="640" y="690" text-anchor="middle" font-family="sans-serif" font-size="18" letter-spacing="2" fill="#d9e4f5">TEMPORARY PLACEHOLDER · REPLACE src/assets/images/star-reveal/mystery-stars-placeholder.svg</text>
+</svg>

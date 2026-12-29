@@ -3,7 +3,7 @@ import Layout from './components/Layout';
 import EventsPage from './pages/events/EventsPage';
 import EventDetailPage from './pages/events/EventDetailPage';
 import Schedule from './pages/schedule/Schedule';
-import TheatreRevealPage from './pages/star-reveal/TheatreRevealPage';
+import LastCoachGame from './reveals/last-coach/LastCoachGame';
 import { CinemaHudControls } from './components/ProjectorBeamChoreo';
 import { CinemaControlsProvider, useCinemaControls } from './pages/CinemaControlsContext';
 import { NAV_ITEMS } from './assets/data/navItems';
@@ -235,7 +235,7 @@ function GandhaarShell() {
       case 'schedule':
         return <Schedule onNavigate={handleScheduleNavigate} />;
       case 'star-lineup':
-        return <TheatreRevealPage />;
+        return <LastCoachGame inline />;
       default:
         return null;
     }
