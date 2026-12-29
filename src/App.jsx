@@ -1,3 +1,4 @@
+import GalleryPage from './pages/gallery/GalleryPage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Layout from './components/Layout';
 import EventsPage from './pages/events/EventsPage';
@@ -236,6 +237,8 @@ function GandhaarShell() {
         return <Schedule onNavigate={handleScheduleNavigate} />;
       case 'star-lineup':
         return <LastCoachGame inline />;
+      case 'image-gallery':
+        return <GalleryPage />;
       default:
         return null;
     }
