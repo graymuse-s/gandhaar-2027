@@ -32,7 +32,7 @@ export default function ProjectorSidebar({
     const triggerSingleCycle = (playSound = true) => {
         setSpinKey((k) => k + 1);
         setSpinMode('once');
-        if (playSound) {
+        if (playSound && !window.__GANDHAAR_INTRO_ACTIVE__ && !cinemaAudio.isMuted()) {
             cinemaAudio.playPremiereFlourish();
         }
     };
@@ -40,6 +40,11 @@ export default function ProjectorSidebar({
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
+            return;
+        }
+
+        if (window.__GANDHAAR_INTRO_ACTIVE__ || cinemaAudio.isMuted()) {
+            cinemaAudio.stopLoadingLoop();
             return;
         }
 

@@ -7,18 +7,42 @@ class CinemaAudioEngine {
         this.cycleDurationMs = 2200;
         this._boundMuteListener = null;
 
+        const shouldLockIntro =
+            typeof window !== 'undefined' &&
+            (performance.getEntriesByType('navigation')[0]?.type === 'reload' ||
+                !sessionStorage.getItem('introSeen'));
+        this.introLocked = Boolean(shouldLockIntro);
+
         if (typeof window !== 'undefined') {
+            if (this.introLocked) {
+                window.__GANDHAAR_INTRO_ACTIVE__ = true;
+            }
             this.muted = Boolean(window.__GANDHAAR_AUDIO_MUTED__);
             this._boundMuteListener = (e) => {
                 this.setMuted(Boolean(e?.detail?.muted));
             };
+            this._boundIntroListener = (e) => {
+                const active = Boolean(e?.detail?.active);
+                this.setIntroLocked(active);
+            };
             window.addEventListener('gandhaar:audio-mute', this._boundMuteListener);
+            window.addEventListener('gandhaar:intro-state', this._boundIntroListener);
+        }
+    }
+
+    setIntroLocked(locked) {
+        this.introLocked = Boolean(locked);
+        if (this.introLocked) {
+            this.stopLoadingLoop();
         }
     }
 
     isMuted() {
         const globalMuted =
-            typeof window !== 'undefined' && Boolean(window.__GANDHAAR_AUDIO_MUTED__);
+            typeof window !== 'undefined' &&
+            (Boolean(window.__GANDHAAR_AUDIO_MUTED__) ||
+                Boolean(window.__GANDHAAR_INTRO_ACTIVE__) ||
+                Boolean(this.introLocked));
         return this.muted || globalMuted;
     }
 
@@ -106,6 +130,7 @@ class CinemaAudioEngine {
     }
 
     // Plays one complete 2.2s cinema flourish cycle
+    // Plays one complete 2.2s cinema flourish cycle
     playPremiereFlourish() {
         if (this.isMuted()) return;
         try {
@@ -132,7 +157,6 @@ class CinemaAudioEngine {
             // Ignore if audio context is blocked before user gesture
         }
     }
-
     // Swell-and-launch cue timed to beam convergence
     playBeamConvergence() {
         if (this.isMuted()) return;

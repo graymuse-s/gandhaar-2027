@@ -1,48 +1,350 @@
-.mtt{
-  --ink:#f7eee2; --muted:#d4c4b3; --gold:#d6ad72; --line:rgba(230,207,174,.28);
-  --panel:rgba(12,10,13,.55);
-  position:relative;width:100%;height:100svh;overflow:hidden;
-  background:#09090b;color:var(--ink);font-family:"Cormorant Garamond",serif;
+.mtt {
+  --ink: #f7eee2;
+  --muted: #d4c4b3;
+  --gold: #d6ad72;
+  --line: rgba(230, 207, 174, .28);
+  --panel: rgba(12, 10, 13, .55);
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+  background: #09090b;
+  color: var(--ink);
+  font-family: "Cormorant Garamond", serif;
 }
-:where(.mtt) :where(*){margin:0;padding:0;box-sizing:border-box}
-.mtt .backdrop{position:fixed;inset:-18px;background-image:linear-gradient(110deg,rgba(7,7,10,.66),rgba(10,8,12,.48)),url("./background.webp");
-  background-position:center 48%;background-size:cover;filter:blur(5px);transform:scale(1.035);opacity:.72;z-index:0}
-.mtt .backdrop:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 10%,rgba(0,0,0,.55) 100%)}
-.mtt .grain{pointer-events:none;position:fixed;inset:0;z-index:5;opacity:.11;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E")}
-.mtt .cinema{height:100svh;position:relative;z-index:1;overflow:hidden}
-.mtt .topline{position:absolute;z-index:3;top:24px;left:5vw;right:5vw;display:flex;justify-content:space-between;align-items:center;text-transform:uppercase;letter-spacing:.25em;font:11px Arial,sans-serif;color:#d6c3aa}
-.mtt .topline .mark{color:var(--gold)}
-.mtt .viewport{height:100%;max-width:1100px;margin:auto;overflow:hidden;position:relative;padding:90px 32px 70px;mask-image:linear-gradient(to bottom,transparent 0%,black 9%,black 91%,transparent 100%)}
-.mtt .credits-roll{animation:mttRollCredits 62s linear infinite;will-change:transform}
-@keyframes mttRollCredits{from{transform:translateY(8vh)}to{transform:translateY(-100%)}}
-.mtt .intro{text-align:center;margin:0 auto 70px}
-.mtt .eyebrow{font:10px Arial,sans-serif;letter-spacing:.38em;text-transform:uppercase;color:var(--gold);margin-bottom:16px}
-.mtt h1{font-family:"Rye",Georgia,serif;font-size:clamp(42px,8vw,88px);font-weight:400;line-height:1.08;margin:0;color:#e8c778;letter-spacing:.035em;text-shadow:0 2px 0 #5c3b10,0 4px 0 #241708,0 0 8px rgba(255,211,112,.9),0 0 22px rgba(218,164,64,.45),0 8px 22px #000}
-.mtt .intro .sub{font:10px Arial,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:var(--muted);margin-top:18px}
-.mtt .section{margin:0 auto 64px}
-.mtt .section-title{text-align:center;text-transform:uppercase;letter-spacing:.36em;font:11px Arial,sans-serif;color:var(--gold);margin:0 0 26px}
-.mtt .section-title:after{content:"";display:block;width:54px;height:1px;background:linear-gradient(90deg,#6f4a14,#ffe7a1,#b88732);opacity:1;margin:14px auto 0;box-shadow:0 0 8px rgba(255,218,139,.65)}
-.mtt .people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
-.mtt .person{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:18px;min-height:126px;padding:11px 16px;background:var(--panel);border:0;backdrop-filter:blur(8px);box-shadow:none}
-.mtt .portrait{width:104px;height:104px;border:1px solid rgba(214,173,114,.65);background:linear-gradient(145deg,rgba(214,173,114,.18),rgba(255,255,255,.025));display:flex;align-items:center;justify-content:center;overflow:hidden;color:#d7c3a8;font:9px Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase}
-.mtt .portrait img{width:100%;height:100%;object-fit:cover;display:block}
-.mtt .person > div:last-child{text-align:center}
-.mtt .name{font-size:clamp(21px,2.2vw,27px);line-height:1.08;font-weight:600;color:#fff3e4}
-.mtt .role{font:9px Arial,sans-serif;letter-spacing:.19em;text-transform:uppercase;color:var(--gold);margin-top:9px}
-.mtt .person.empty .name{color:#d9c8b5;font-style:italic}
-.mtt .person.single{grid-column:1/-1;width:min(100%,520px);justify-self:center;grid-template-columns:104px 1fr}
-.mtt .person.single>div:last-child{text-align:center}
-.mtt .controls{position:fixed;z-index:8;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid rgba(214,173,114,.28);border-radius:30px;background:rgba(8,7,9,.78);backdrop-filter:blur(12px);box-shadow:0 5px 25px #0008}
-.mtt .controls button{border:0;border-radius:20px;padding:8px 12px;background:rgba(214,173,114,.15);color:#f5e7d4;font:10px Arial,sans-serif;letter-spacing:.08em;cursor:pointer}
-.mtt .controls button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.mtt .controls .speed.active{background:var(--gold);color:#17110c}
-@media(max-width:680px){.mtt .backdrop{background-position:center;background-size:cover;opacity:.72;filter:blur(2px)}.mtt .person.single{width:100%;grid-template-columns:88px 1fr}.mtt .controls{bottom:9px;gap:4px;padding:6px}.mtt .controls button{padding:8px 9px;font-size:9px}}
-.mtt .closing{text-align:center;margin:70px 0 20px;color:var(--gold);font:10px Arial,sans-serif;letter-spacing:.25em;text-transform:uppercase;line-height:2.1}
-.mtt .closing .thanks{display:block;margin-top:18px;color:var(--muted);letter-spacing:.18em}
-@media(max-width:680px){
- .mtt .viewport{padding:82px 16px 50px}.mtt .people{grid-template-columns:1fr;gap:12px}
- .mtt .person{grid-template-columns:88px 1fr;min-height:108px;padding:9px 12px;gap:14px}
- .mtt .portrait{width:88px;height:88px}.mtt .topline{left:18px;right:18px;font-size:9px}
- .mtt .section{margin-bottom:48px}
+
+:where(.mtt) :where(*) {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box
 }
-@media(prefers-reduced-motion:reduce){.mtt .credits-roll{animation:none}}
+
+.mtt .backdrop {
+  position: absolute;
+  inset: -18px;
+  background-image: linear-gradient(110deg, rgba(7, 7, 10, .66), rgba(10, 8, 12, .48)), url("./background.webp");
+  background-position: center 48%;
+  background-size: cover;
+  filter: blur(5px);
+  transform: scale(1.035);
+  opacity: .72;
+  z-index: 0
+}
+
+.mtt .backdrop:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 10%, rgba(0, 0, 0, .55) 100%)
+}
+
+.mtt .grain {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  opacity: .11;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E")
+}
+
+.mtt .cinema {
+  height: 100svh;
+  position: relative;
+  z-index: 1;
+  overflow: hidden
+}
+
+.mtt .topline {
+  position: absolute;
+  z-index: 3;
+  top: 24px;
+  left: 5vw;
+  right: 5vw;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-transform: uppercase;
+  letter-spacing: .25em;
+  font: 11px Arial, sans-serif;
+  color: #d6c3aa
+}
+
+.mtt .topline .mark {
+  color: var(--gold)
+}
+
+.mtt .viewport {
+  height: 100%;
+  max-width: 1100px;
+  margin: auto;
+  overflow: hidden;
+  position: relative;
+  padding: 90px 32px 70px;
+  mask-image: linear-gradient(to bottom, transparent 0%, black 9%, black 91%, transparent 100%)
+}
+
+.mtt .credits-roll {
+  animation: mttRollCredits 62s linear infinite;
+  will-change: transform
+}
+
+@keyframes mttRollCredits {
+  from {
+    transform: translateY(8vh)
+  }
+
+  to {
+    transform: translateY(-100%)
+  }
+}
+
+.mtt .intro {
+  text-align: center;
+  margin: 0 auto 70px
+}
+
+.mtt .eyebrow {
+  font: 10px Arial, sans-serif;
+  letter-spacing: .38em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 16px
+}
+
+.mtt h1 {
+  font-family: "Rye", Georgia, serif;
+  font-size: clamp(42px, 8vw, 88px);
+  font-weight: 400;
+  line-height: 1.08;
+  margin: 0;
+  color: #e8c778;
+  letter-spacing: .035em;
+  text-shadow: 0 2px 0 #5c3b10, 0 4px 0 #241708, 0 0 8px rgba(255, 211, 112, .9), 0 0 22px rgba(218, 164, 64, .45), 0 8px 22px #000
+}
+
+.mtt .intro .sub {
+  font: 10px Arial, sans-serif;
+  letter-spacing: .32em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 18px
+}
+
+.mtt .section {
+  margin: 0 auto 64px
+}
+
+.mtt .section-title {
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: .36em;
+  font: 11px Arial, sans-serif;
+  color: var(--gold);
+  margin: 0 0 26px
+}
+
+.mtt .section-title:after {
+  content: "";
+  display: block;
+  width: 54px;
+  height: 1px;
+  background: linear-gradient(90deg, #6f4a14, #ffe7a1, #b88732);
+  opacity: 1;
+  margin: 14px auto 0;
+  box-shadow: 0 0 8px rgba(255, 218, 139, .65)
+}
+
+.mtt .people {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 24px
+}
+
+.mtt .person {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  align-items: center;
+  gap: 18px;
+  min-height: 126px;
+  padding: 11px 16px;
+  background: var(--panel);
+  border: 0;
+  backdrop-filter: blur(8px);
+  box-shadow: none
+}
+
+.mtt .portrait {
+  width: 104px;
+  height: 104px;
+  border: 1px solid rgba(214, 173, 114, .65);
+  background: linear-gradient(145deg, rgba(214, 173, 114, .18), rgba(255, 255, 255, .025));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #d7c3a8;
+  font: 9px Arial, sans-serif;
+  letter-spacing: .18em;
+  text-transform: uppercase
+}
+
+.mtt .portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block
+}
+
+.mtt .person>div:last-child {
+  text-align: center
+}
+
+.mtt .name {
+  font-size: clamp(21px, 2.2vw, 27px);
+  line-height: 1.08;
+  font-weight: 600;
+  color: #fff3e4
+}
+
+.mtt .role {
+  font: 9px Arial, sans-serif;
+  letter-spacing: .19em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-top: 9px
+}
+
+.mtt .person.empty .name {
+  color: #d9c8b5;
+  font-style: italic
+}
+
+.mtt .person.single {
+  grid-column: 1/-1;
+  width: min(100%, 520px);
+  justify-self: center;
+  grid-template-columns: 104px 1fr
+}
+
+.mtt .person.single>div:last-child {
+  text-align: center
+}
+
+.mtt .controls {
+  position: absolute;
+  z-index: 8;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border: 1px solid rgba(214, 173, 114, .28);
+  border-radius: 30px;
+  background: rgba(8, 7, 9, .78);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 5px 25px #0008
+}
+
+.mtt .controls button {
+  border: 0;
+  border-radius: 20px;
+  padding: 8px 12px;
+  background: rgba(214, 173, 114, .15);
+  color: #f5e7d4;
+  font: 10px Arial, sans-serif;
+  letter-spacing: .08em;
+  cursor: pointer
+}
+
+.mtt .controls button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px
+}
+
+.mtt .controls .speed.active {
+  background: var(--gold);
+  color: #17110c
+}
+
+@media(max-width:680px) {
+  .mtt .backdrop {
+    background-position: center;
+    background-size: cover;
+    opacity: .72;
+    filter: blur(2px)
+  }
+
+  .mtt .person.single {
+    width: 100%;
+    grid-template-columns: 88px 1fr
+  }
+
+  .mtt .controls {
+    bottom: 9px;
+    gap: 4px;
+    padding: 6px
+  }
+
+  .mtt .controls button {
+    padding: 8px 9px;
+    font-size: 9px
+  }
+}
+
+.mtt .closing {
+  text-align: center;
+  margin: 70px 0 20px;
+  color: var(--gold);
+  font: 10px Arial, sans-serif;
+  letter-spacing: .25em;
+  text-transform: uppercase;
+  line-height: 2.1
+}
+
+.mtt .closing .thanks {
+  display: block;
+  margin-top: 18px;
+  color: var(--muted);
+  letter-spacing: .18em
+}
+
+@media(max-width:680px) {
+  .mtt .viewport {
+    padding: 82px 16px 50px
+  }
+
+  .mtt .people {
+    grid-template-columns: 1fr;
+    gap: 12px
+  }
+
+  .mtt .person {
+    grid-template-columns: 88px 1fr;
+    min-height: 108px;
+    padding: 9px 12px;
+    gap: 14px
+  }
+
+  .mtt .portrait {
+    width: 88px;
+    height: 88px
+  }
+
+  .mtt .topline {
+    left: 18px;
+    right: 18px;
+    font-size: 9px
+  }
+
+  .mtt .section {
+    margin-bottom: 48px
+  }
+}
+
+@media(prefers-reduced-motion:reduce) {
+  .mtt .credits-roll {
+    animation: none
+  }
+}

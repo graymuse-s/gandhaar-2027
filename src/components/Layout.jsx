@@ -16,52 +16,34 @@ export default function Layout({
 }) {
     const { isAudioMuted, beamsEnabled } = useCinemaControls();
     const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-    const hasPlayedInitialRef = useRef(false);
+    const [isIntroActive, setIsIntroActive] = useState(
+        () => Boolean(window.__GANDHAAR_INTRO_ACTIVE__)
+    );
+    const hasMountedRef = useRef(false);
+
+    useEffect(() => {
+        const onIntroState = (e) => {
+            setIsIntroActive(Boolean(e?.detail?.active));
+        };
+        window.addEventListener('gandhaar:intro-state', onIntroState);
+        return () => window.removeEventListener('gandhaar:intro-state', onIntroState);
+    }, []);
 
     useEffect(() => {
         cinemaAudio.setMuted(isAudioMuted);
-        if (isAudioMuted) {
+        if (!hasMountedRef.current) {
+            hasMountedRef.current = true;
+            cinemaAudio.stopLoadingLoop();
+            return;
+        }
+        if (isAudioMuted || isIntroActive) {
             cinemaAudio.stopLoadingLoop();
         } else if (isLoading) {
             cinemaAudio.startLoadingLoop();
         }
-    }, [isAudioMuted, isLoading]);
+    }, [isAudioMuted, isLoading, isIntroActive]);
 
-    useEffect(() => {
-        if (hasPlayedInitialRef.current || isAudioMuted) return;
 
-        const tryInitialFlourish = () => {
-            if (hasPlayedInitialRef.current) return;
-            try {
-                cinemaAudio.setMuted(false);
-                cinemaAudio.playPremiereFlourish();
-                if (cinemaAudio?.ctx?.state === 'running') {
-                    hasPlayedInitialRef.current = true;
-                }
-            } catch {
-                // Wait for first gesture if AudioContext is suspended
-            }
-        };
-
-        tryInitialFlourish();
-
-        const unlockOnGesture = () => {
-            tryInitialFlourish();
-            hasPlayedInitialRef.current = true;
-            window.removeEventListener('pointerdown', unlockOnGesture);
-            window.removeEventListener('keydown', unlockOnGesture);
-        };
-
-        if (!hasPlayedInitialRef.current) {
-            window.addEventListener('pointerdown', unlockOnGesture, { once: true });
-            window.addEventListener('keydown', unlockOnGesture, { once: true });
-        }
-
-        return () => {
-            window.removeEventListener('pointerdown', unlockOnGesture);
-            window.removeEventListener('keydown', unlockOnGesture);
-        };
-    }, [isAudioMuted]);
 
     useEffect(() => {
         if (!isMobileNavOpen) return undefined;
@@ -73,7 +55,7 @@ export default function Layout({
     }, [isMobileNavOpen]);
 
     const triggerLeverFlourish = () => {
-        if (!isLoading && !isAudioMuted) {
+        if (!isLoading && !isAudioMuted && !isIntroActive) {
             cinemaAudio.playPremiereFlourish();
         }
     };
@@ -94,7 +76,7 @@ export default function Layout({
                 lensRatioX={0.76}
                 lensRatioY={0.66}
                 onConvergence={() => {
-                    if (!isAudioMuted) {
+                    if (!isAudioMuted && !isIntroActive) {
                         cinemaAudio.playBeamConvergence();
                     }
                 }}
@@ -132,14 +114,6 @@ export default function Layout({
             </div>
 
             <main className="layout-main-stage" style={styles.mainStage}>
-                <header className="layout-stage-header" style={styles.header}>
-                    <div className="layout-title-area" style={styles.titleArea}>
-                        <span style={styles.kicker}>THE CINEMA CHRONICLES</span>
-
-                    </div>
-
-
-                </header>
 
                 <section style={styles.contentContainer}>{children}</section>
 

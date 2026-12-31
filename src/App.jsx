@@ -1,35 +1,48 @@
-import GalleryPage from './pages/gallery/GalleryPage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Layout from './components/Layout';
-import EventsPage from './pages/events/EventsPage';
-import EventDetailPage from './pages/events/EventDetailPage';
-import Schedule from './pages/schedule/Schedule';
-import ThemeReveal from './themes/cinema-projector/ThemeReveal';
-import LastCoachGame from './reveals/last-coach/LastCoachGame';
+import { cinemaAudio } from './services/cinemaSound';
 import { CinemaHudControls } from './components/ProjectorBeamChoreo';
 import { CinemaControlsProvider, useCinemaControls } from './pages/CinemaControlsContext';
 import { NAV_ITEMS } from './assets/data/navItems';
+
 import IntroAnimation from './pages/intro-animation/IntroAnimation';
+import EventDetailPage from './pages/events/EventDetailPage';
+import EventsBillboard from './pages/events/EventsBillboard';
+import EventsPage from './pages/events/EventsPage';
+import ThemeReveal from './themes/cinema-projector/ThemeReveal';
+import Schedule from './pages/schedule/Schedule';
+import LastCoachGame from './reveals/last-coach/LastCoachGame';
+import GalleryPage from './pages/gallery/GalleryPage';
+import Aboutus from './pages/about-us/aboutus';
+import MeetTheTeam from './pages/meet-the-team/meetTheTeam';
+
 const SECTION_ORDER = [
   'home',
   'events',
   'themes',
   'schedule',
   'star-lineup',
-  'image-gallery',
-  'about-us',
+  'image',
+  'about',
   'team',
 ];
 
-function getEventIdFromHash() {
-  const match = window.location.hash.match(/^#\/event\/([^/?#]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
+function parseHashRoute() {
+  const hash = window.location.hash || '';
+  const eventMatch = hash.match(/^#\/event\/([^/?#]+)/);
+  if (eventMatch) {
+    return { view: 'detail', eventId: decodeURIComponent(eventMatch[1]) };
+  }
+  if (hash.toLowerCase() === '#/events/lineup') {
+    return { view: 'lineup', eventId: null };
+  }
+  return { view: 'stack', eventId: null };
 }
 
-function getScheduleRouteMatch() {
-  const hash = window.location.hash.toLowerCase();
-  const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
-  return hash === '#/schedule' || hash === '#schedule' || path === '/schedule';
+function getCleanBaseUrl() {
+  const pathname = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  const cleanPath = pathname === '/schedule' ? '/' : window.location.pathname;
+  return `${cleanPath}${window.location.search}`;
 }
 
 function SectionTitleBanner({ item, index }) {
@@ -48,6 +61,16 @@ function SectionTitleBanner({ item, index }) {
 
 function GandhaarShell() {
   const { isAudioMuted, beamsEnabled, toggleAudio, toggleBeams } = useCinemaControls();
+  const [leverTriggerKey, setLeverTriggerKey] = useState(0);
+
+  const handleIntroComplete = useCallback(() => {
+    window.__GANDHAAR_INTRO_ACTIVE__ = false;
+    cinemaAudio.setIntroLocked(false);
+    setLeverTriggerKey((k) => k + 1);
+    if (!isAudioMuted && !cinemaAudio.isMuted()) {
+      cinemaAudio.playPremiereFlourish();
+    }
+  }, [isAudioMuted]);
 
   const orderedSections = useMemo(() => {
     const raw = Array.isArray(NAV_ITEMS) ? NAV_ITEMS : [];
@@ -73,21 +96,39 @@ function GandhaarShell() {
     return ordered;
   }, []);
 
+  const initialRoute = useMemo(() => {
+    if (typeof window === 'undefined') return { view: 'stack', eventId: null };
+    return parseHashRoute();
+  }, []);
+
   const [activeTab, setActiveTab] = useState(() =>
-    getScheduleRouteMatch() ? 'schedule' : 'home'
+    initialRoute.view === 'lineup' ? 'events' : 'home'
   );
+  const [lineupOpen, setLineupOpen] = useState(() => initialRoute.view === 'lineup');
+  const [eventId, setEventId] = useState(() => initialRoute.eventId);
   const [eventsLoading, setEventsLoading] = useState(false);
-  const [eventId, setEventId] = useState(() => getEventIdFromHash());
   const [scheduleEvent, setScheduleEvent] = useState(null);
-  const [leverTriggerKey, setLeverTriggerKey] = useState(0);
 
   const sectionRefs = useRef({});
-  const returnSectionRef = useRef(null);
+  const returnSourceRef = useRef(initialRoute.view === 'detail' ? 'events-lineup' : null);
   const isProgrammaticScrollRef = useRef(false);
   const scrollUnlockTimerRef = useRef(null);
+  const skipNextHashChangeRef = useRef(false);
+
+  const isStandaloneView = Boolean(eventId || lineupOpen);
+
+  const setHashSilently = useCallback((nextHash) => {
+    skipNextHashChangeRef.current = true;
+    const baseUrl = getCleanBaseUrl();
+    window.history.replaceState(null, '', nextHash ? `${baseUrl}${nextHash}` : baseUrl);
+    window.setTimeout(() => {
+      skipNextHashChangeRef.current = false;
+    }, 50);
+  }, []);
 
   const scrollToSection = useCallback((tabId, behavior = 'smooth') => {
-    const target = sectionRefs.current[tabId];
+    const target =
+      sectionRefs.current[tabId] || document.getElementById(`section-${tabId}`);
     if (!target) return;
 
     isProgrammaticScrollRef.current = true;
@@ -98,49 +139,69 @@ function GandhaarShell() {
     }
     scrollUnlockTimerRef.current = window.setTimeout(() => {
       isProgrammaticScrollRef.current = false;
-    }, behavior === 'auto' ? 200 : 900);
+    }, behavior === 'auto' ? 250 : 900);
+  }, []);
+
+  useEffect(() => {
+    if (window.history.scrollRestoration) {
+      window.history.scrollRestoration = 'manual';
+    }
+
+    const bootRoute = parseHashRoute();
+    if (bootRoute.view !== 'stack') {
+      return;
+    }
+
+    const cleanUrl = getCleanBaseUrl();
+    if (window.location.hash || window.location.pathname !== cleanUrl.split('?')[0]) {
+      window.history.replaceState(null, '', cleanUrl);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   useEffect(() => {
     const onHashChange = () => {
-      const nextEventId = getEventIdFromHash();
-      setEventId(nextEventId);
-      if (!nextEventId) {
-        setScheduleEvent(null);
-        if (getScheduleRouteMatch()) {
-          setActiveTab('schedule');
-          window.requestAnimationFrame(() => scrollToSection('schedule'));
-        }
+      if (skipNextHashChangeRef.current) return;
+      const next = parseHashRoute();
+
+      if (next.view === 'detail') {
+        setEventId(next.eventId);
+        setLineupOpen(false);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
       }
+
+      if (next.view === 'lineup') {
+        setEventId(null);
+        setScheduleEvent(null);
+        setLineupOpen(true);
+        setActiveTab('events');
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
+
+      setEventId(null);
+      setScheduleEvent(null);
+      setLineupOpen(false);
+      setActiveTab('events');
+      window.requestAnimationFrame(() => scrollToSection('events', 'auto'));
     };
+
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [scrollToSection]);
 
   useEffect(() => {
-    if (eventId) return;
-    if (getScheduleRouteMatch()) {
-      window.requestAnimationFrame(() => scrollToSection('schedule', 'auto'));
-      return;
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (eventId || orderedSections.length === 0) return undefined;
+    if (isStandaloneView || orderedSections.length === 0) return undefined;
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (isProgrammaticScrollRef.current) return;
-
         const visible = entries
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-
         const topSectionId = visible[0]?.target?.dataset?.sectionId;
-        if (topSectionId) {
-          setActiveTab(topSectionId);
-        }
+        if (topSectionId) setActiveTab(topSectionId);
       },
       { rootMargin: '-16% 0px -64% 0px', threshold: 0.05 }
     );
@@ -151,99 +212,129 @@ function GandhaarShell() {
     });
 
     return () => observer.disconnect();
-  }, [eventId, orderedSections]);
+  }, [isStandaloneView, orderedSections]);
 
   useEffect(() => {
     return () => {
-      if (scrollUnlockTimerRef.current) {
-        window.clearTimeout(scrollUnlockTimerRef.current);
-      }
+      if (scrollUnlockTimerRef.current) window.clearTimeout(scrollUnlockTimerRef.current);
     };
   }, []);
 
-  const openEvent = (id, meta = null, fromSection = null) => {
-    const normalized = String(id);
-    returnSectionRef.current = fromSection;
-    setScheduleEvent(meta);
-    window.location.hash = `#/event/${encodeURIComponent(normalized)}`;
-    setEventId(normalized);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  };
+  const openEvent = useCallback(
+    (id, meta = null, fromSource = 'events-lineup') => {
+      const normalized = String(id);
+      returnSourceRef.current = fromSource;
+      setScheduleEvent(meta);
+      setLineupOpen(false);
+      setEventId(normalized);
+      setHashSilently(`#/event/${encodeURIComponent(normalized)}`);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [setHashSilently]
+  );
 
-  const handleScheduleNavigate = (href, meta = null) => {
-    const match = String(href || '').match(/^\/events\/([^/?#]+)/);
-    const id = match ? decodeURIComponent(match[1]) : meta?.id;
-    if (!id) return;
-    openEvent(id, meta, 'schedule');
-  };
-
-  const closeEvent = () => {
-    const returnSection = returnSectionRef.current;
-    returnSectionRef.current = null;
+  const openEventsLineup = useCallback(() => {
+    returnSourceRef.current = 'events';
     setScheduleEvent(null);
-    if (window.location.hash.startsWith('#/event/')) {
-      const nextUrl =
-        returnSection === 'schedule'
-          ? `${window.location.pathname}${window.location.search}#/schedule`
-          : window.location.pathname + window.location.search;
-      window.history.pushState(null, '', nextUrl);
-    }
     setEventId(null);
-    if (returnSection) {
-      setActiveTab(returnSection);
-      window.requestAnimationFrame(() => scrollToSection(returnSection));
-    }
-  };
+    setLineupOpen(true);
+    setActiveTab('events');
+    setHashSilently('#/events/lineup');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [setHashSilently]);
 
-  const handleSelectTab = (tabId) => {
-    if (!tabId) return;
-    setActiveTab(tabId);
-    setLeverTriggerKey((k) => k + 1);
-
-    if (tabId === 'schedule') {
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}${window.location.search}#/schedule`
-      );
-    } else if (getScheduleRouteMatch() || window.location.hash.startsWith('#/event/')) {
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname === '/schedule' ? '/' : window.location.pathname}${window.location.search}`
-      );
-    }
-
-    if (eventId) {
-      returnSectionRef.current = null;
-      setScheduleEvent(null);
+  const closeEventsLineup = useCallback(
+    (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      isProgrammaticScrollRef.current = true;
       setEventId(null);
-      window.requestAnimationFrame(() => scrollToSection(tabId));
+      setScheduleEvent(null);
+      setLineupOpen(false);
+      setActiveTab('events');
+      setHashSilently('');
+
+      window.requestAnimationFrame(() => {
+        scrollToSection('events', 'auto');
+        window.requestAnimationFrame(() => {
+          scrollToSection('events', 'auto');
+        });
+      });
+    },
+    [scrollToSection, setHashSilently]
+  );
+
+  const closeEventToLineup = useCallback(() => {
+    const source = returnSourceRef.current;
+    returnSourceRef.current = null;
+    setScheduleEvent(null);
+    setEventId(null);
+
+    if (source === 'schedule') {
+      setLineupOpen(false);
+      setActiveTab('schedule');
+      setHashSilently('');
+      window.requestAnimationFrame(() => scrollToSection('schedule', 'auto'));
       return;
     }
 
-    scrollToSection(tabId);
-  };
+    setLineupOpen(true);
+    setActiveTab('events');
+    setHashSilently('#/events/lineup');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [scrollToSection, setHashSilently]);
+
+  const handleScheduleNavigate = useCallback(
+    (href, meta = null) => {
+      const match = String(href || '').match(/^\/events\/([^/?#]+)/);
+      const id = match ? decodeURIComponent(match[1]) : meta?.id;
+      if (!id) return;
+      openEvent(id, meta, 'schedule');
+    },
+    [openEvent]
+  );
+
+  const handleSelectTab = useCallback(
+    (tabId) => {
+      if (!tabId) return;
+      setActiveTab(tabId);
+      setLeverTriggerKey((k) => k + 1);
+      setHashSilently('');
+
+      if (isStandaloneView) {
+        returnSourceRef.current = null;
+        setScheduleEvent(null);
+        setEventId(null);
+        setLineupOpen(false);
+        window.requestAnimationFrame(() => scrollToSection(tabId, 'auto'));
+        return;
+      }
+
+      scrollToSection(tabId, 'smooth');
+    },
+    [isStandaloneView, scrollToSection, setHashSilently]
+  );
 
   const renderSectionContent = (item) => {
     switch (item.id) {
-            case 'home':
-        return <IntroAnimation />;
+      case 'home':
+        return <IntroAnimation onComplete={handleIntroComplete} isStandaloneRoute={isStandaloneView} />;
       case 'events':
-        return (
-          <EventsPage
-            onLoadingChange={setEventsLoading}
-            onOpenEvent={openEvent}
-          />
-        );
+        return <EventsBillboard onSeeLineup={openEventsLineup} />;
       case 'themes':
         return <ThemeReveal activeSection={activeTab} />;
       case 'schedule':
         return <Schedule onNavigate={handleScheduleNavigate} />;
       case 'star-lineup':
         return <LastCoachGame inline />;
-      case 'image-gallery':
+      case 'image':
         return <GalleryPage />;
+      case 'about':
+        return <Aboutus />;
+      case 'team':
+        return <MeetTheTeam />;
       default:
         return null;
     }
@@ -257,42 +348,81 @@ function GandhaarShell() {
         onToggleAudio={toggleAudio}
         onToggleBeams={toggleBeams}
       />
+
       <Layout
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
-        isLoading={!eventId && eventsLoading}
+        isLoading={!eventId && lineupOpen && eventsLoading}
         triggerKey={leverTriggerKey}
-        beamsEnabled={beamsEnabled}
-        isAudioMuted={isAudioMuted}
       >
         <div className="stage-page-slot">
-          {eventId ? (
+          {eventId && (
             <EventDetailPage
               event={scheduleEvent}
               eventId={eventId}
-              onBack={closeEvent}
+              onBack={closeEventToLineup}
             />
-          ) : (
-            <div
-              className="stage-sections-stack"
-              style={{ display: 'flex', flexDirection: 'column', gap: '48px' }}
-            >
-              {orderedSections.map((item, index) => (
-                <section
-                  key={item.id}
-                  id={`section-${item.id}`}
-                  data-section-id={item.id}
-                  ref={(el) => {
-                    sectionRefs.current[item.id] = el;
+          )}
+
+          {!eventId && lineupOpen && (
+            <div className="standalone-lineup-page">
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                  marginBottom: '20px',
+                }}
+              >
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={closeEventsLineup}
+                  style={{
+                    background: 'rgba(20, 22, 28, 0.9)',
+                    border: '1px solid rgba(212, 175, 55, 0.45)',
+                    color: '#f3d08a',
+                    padding: '8px 16px',
+                    borderRadius: '999px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
                   }}
-                  style={{ scrollMarginTop: '88px' }}
                 >
-                  <SectionTitleBanner item={item} index={index} />
-                  {renderSectionContent(item)}
-                </section>
-              ))}
+                  ← Back to Events
+                </button>
+              </div>
+              <EventsPage
+                onLoadingChange={setEventsLoading}
+                onOpenEvent={(id, meta) => openEvent(id, meta, 'events-lineup')}
+              />
             </div>
           )}
+
+          <div
+            className="stage-sections-stack"
+            style={{
+              display: isStandaloneView ? 'none' : 'flex',
+              flexDirection: 'column',
+              gap: '48px',
+            }}
+          >
+            {orderedSections.map((item, index) => (
+              <section
+                key={item.id}
+                id={`section-${item.id}`}
+                data-section-id={item.id}
+                ref={(el) => {
+                  sectionRefs.current[item.id] = el;
+                }}
+                style={{ scrollMarginTop: '88px' }}
+              >
+                <SectionTitleBanner item={item} index={index} />
+                {renderSectionContent(item)}
+              </section>
+            ))}
+          </div>
         </div>
       </Layout>
     </>

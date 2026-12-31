@@ -5,6 +5,6 @@ export const NAV_ITEMS = [
     { id: 'schedule', label: 'SCHEDULE', pageTitle: 'SHOWTIMES & SCHEDULE' },
     { id: 'star-lineup', label: 'STAR LINEUP', pageTitle: 'STAR LINEUP' },
     { id: 'image', label: 'IMAGE GALLERY', pageTitle: 'IMAGE GALLERY' },
-    { id: 'about', label: 'ABOUT US', pageTitle: 'ABOUT GANDHAAR' },
+    { id: 'about', label: 'ABOUT US', pageTitle: 'YOU DEFINITELY KNOW' },
     { id: 'team', label: 'TEAM', pageTitle: 'PRODUCTION CREW' },
 ];

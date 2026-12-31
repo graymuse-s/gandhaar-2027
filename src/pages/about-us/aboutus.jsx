@@ -6,7 +6,7 @@ const BACKGROUND_URL = bg;
 const styles = `
 @import url('https://fonts.googleapis.com/css2?family=Caveat+Brush&family=League+Spartan:wght@900&family=Montserrat:wght@900&family=Zilla+Slab:wght@500;700&display=swap');
 .about-us{--bg:#32343a;--red:#ec5a58;--cream:#ffdcc4;--ink:#33343a;--black:#222;--white:#f2f2f2;
- position:relative;isolation:isolate;background:var(--bg);color:var(--cream);font-family:'Zilla Slab',serif;min-height:100vh;padding:clamp(14px,3vw,40px);box-sizing:border-box}
+ position:relative;isolation:isolate;overflow:hidden;background:transparent;color:var(--cream);font-family:'Zilla Slab',serif;min-height:100vh;padding:clamp(14px,3vw,40px);box-sizing:border-box}
 :where(.about-us) :where(*){box-sizing:border-box;margin:0;padding:0}
 .about-us h1{font:900 clamp(2.4rem,8vw,5rem)/1.1 Montserrat,sans-serif;text-transform:uppercase;
  background:radial-gradient(circle,#fffbe0 0 2px,#ffd23f 3px,transparent 4.5px) 0 0/13px 13px,#d50f0f;
@@ -50,7 +50,7 @@ const styles = `
 @media(max-width:760px){.about-us main{grid-template-columns:1fr}.about-us .logo{max-width:320px}}
 @media(prefers-reduced-motion:reduce){.about-us *{animation-duration:.01s!important}}
 .about-us main{grid-template-columns:1fr}
-.about-us::before{content:"";position:fixed;inset:-20px;z-index:-1;background:linear-gradient(#000a,#000a),url("${BACKGROUND_URL}") center/cover no-repeat;filter:blur(4px)}
+.about-us::before{content:"";position:absolute;inset:-20px;z-index:-1;background:linear-gradient(#000a,#000a),url("${BACKGROUND_URL}") center/cover no-repeat;filter:blur(4px)}
 `;
 
 export default function AboutUs() {
